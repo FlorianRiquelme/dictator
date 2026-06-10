@@ -20,6 +20,15 @@ enum TextCleaner {
         try? template.write(to: url, atomically: true, encoding: .utf8)
     }
 
+    /// Written forms from the dictionary, fed to whisper as the initial prompt
+    /// so names and jargon are recognized correctly in the first place instead
+    /// of being patched after the fact.
+    static func vocabularyPrompt() -> String? {
+        let words = loadDictionary().map(\.1)
+        guard !words.isEmpty else { return nil }
+        return words.joined(separator: ", ")
+    }
+
     static func clean(_ raw: String) -> String {
         var text = raw
 

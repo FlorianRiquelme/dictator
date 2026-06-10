@@ -23,6 +23,36 @@ enum AICleanup {
     Respond with ONLY the cleaned text. No preamble, no quotes, no explanations.
     """
 
+    private static let editInstructions = """
+    You are a voice text editor. The user selected text on screen and then spoke. \
+    You receive the selected text and the transcribed speech.
+    - If the speech is an instruction about the selected text (e.g. "make this shorter", \
+    "fix the grammar", "translate this to English", "make it more formal"), apply the \
+    instruction to the selected text and return the result.
+    - Otherwise the speech is dictation meant to replace the selection: return the speech \
+    itself, cleaned up (filler words removed, punctuation and capitalization fixed), in its \
+    original language.
+    Respond with ONLY the resulting text. No preamble, no quotes, no explanations.
+    """
+
+    /// Edit mode: text was selected when dictation started. Returns nil on any
+    /// failure so the caller can fall back to plain dictation.
+    static func edit(selection: String, speech: String) async -> String? {
+        guard isAvailable, !speech.isEmpty else { return nil }
+        do {
+            let session = LanguageModelSession(instructions: editInstructions)
+            let prompt = "Selected text:\n\(selection)\n\nTranscribed speech:\n\(speech)"
+            let response = try await session.respond(
+                to: prompt,
+                options: GenerationOptions(temperature: 0.1)
+            )
+            let result = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            return result.isEmpty ? nil : result
+        } catch {
+            return nil
+        }
+    }
+
     static func clean(_ text: String) async -> String {
         guard isAvailable, !text.isEmpty else { return text }
         do {
