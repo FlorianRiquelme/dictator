@@ -15,8 +15,8 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 | `main.swift` | NSApplication bootstrap, `.accessory` activation policy |
 | `AppDelegate.swift` | All wiring: status item + menu, dictation state machine (idle → recording → processing), tap/hold/double-tap logic, sound feedback |
 | `AppState.swift` | ObservableObject with the model lifecycle phase, shared by menu/settings/onboarding |
-| `HotkeyListener.swift` | Global listen-only CGEvent tap; modifier keys via flagsChanged, regular keys via keyDown/keyUp (autorepeat filtered); also fires `onEscape` |
-| `Settings.swift` | UserDefaults-backed settings; `HotkeyConfig` (recorded key: keyCode + isModifier + label); onboarding flag; all-time stats counters |
+| `HotkeyListener.swift` | Global CGEvent tap (active, not listen-only); the shortcut is a chord of any keys — each constituent tracked via flagsChanged (modifiers) or keyDown/keyUp; chord is down while all keys are held; key events that complete the chord are swallowed so combos don't type into the frontmost app; also fires `onEscape` |
+| `Settings.swift` | UserDefaults-backed settings; `HotkeyConfig` (array of `HotkeyKey`: keyCode + isModifier + label; legacy single-key and flags-combo JSON still decodes); onboarding flag; all-time stats counters |
 | `SettingsWindow.swift` | SwiftUI settings, 3 tabs: General (shortcut, language, AI cleanup, sounds, login item, permissions), Models (download/select/delete with progress), Dictionary (in-app editor) |
 | `Onboarding.swift` | First-run 3-step flow (permissions → model download → try-it field); gated by `Settings.onboardingDone` |
 | `AudioRecorder.swift` | AVAudioEngine tap → AVAudioConverter → 16 kHz mono Float32 buffer; emits RMS levels |
@@ -34,7 +34,7 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 - Hold ≥ 0.35 s → push-to-talk, release stops & processes.
 - Tap < 0.35 s → mic stays open 0.4 s waiting for a second tap; none → discard (pill flashes a "hold to dictate" hint).
 - Second tap within 0.4 s → **locked hands-free mode**; next tap (key down) stops & processes. Audio from the first tap onward is kept.
-- Esc during recording → cancel (listen-only tap can't swallow the key, so the frontmost app also receives Esc).
+- Esc during recording → cancel (Esc is deliberately passed through the tap, so the frontmost app also receives it; Esc is also the only key that can't be part of a chord — it cancels shortcut recording too).
 - Recordings under 0.5 s of audio are discarded with a "too short" flash; empty transcriptions flash "didn't catch that".
 
 ## Signing & TCC — the big gotcha

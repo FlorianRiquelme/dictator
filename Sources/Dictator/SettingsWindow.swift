@@ -30,6 +30,7 @@ private struct GeneralTab: View {
     @State private var hotkey = Settings.hotkey
     @State private var isRecording = false
     @State private var monitor: Any?
+    @State private var heldKeys: [HotkeyKey] = []
     @State private var language = Settings.language
     @State private var aiCleanup = Settings.aiCleanup
     @State private var soundFeedback = Settings.soundFeedback
@@ -43,7 +44,7 @@ private struct GeneralTab: View {
         Form {
             Section("Dictation Shortcut") {
                 HStack {
-                    Text(isRecording ? "Press a key…" : hotkey.label)
+                    Text(recorderText)
                         .font(.system(.body, design: .monospaced))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
@@ -60,7 +61,9 @@ private struct GeneralTab: View {
                         isRecording ? stopRecording() : startRecording()
                     }
                 }
-                Text("Hold to talk, release to insert. Double-tap for hands-free; tap again to stop. Esc cancels.")
+                Text(isRecording
+                     ? "Hold the key — or any keys together — you want as your shortcut; it's saved when you let go. Esc cancels."
+                     : "Hold to talk, release to insert. Double-tap for hands-free; tap again to stop. Esc cancels.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -124,9 +127,16 @@ private struct GeneralTab: View {
 
     // MARK: Shortcut recording
 
+    private var recorderText: String {
+        guard isRecording else { return hotkey.label }
+        guard !heldKeys.isEmpty else { return "Press a key…" }
+        return heldKeys.map(\.label).joined(separator: " ") + "…"
+    }
+
     private func startRecording() {
         isRecording = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
+        heldKeys = []
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { event in
             handleCapture(event)
             return nil
         }
@@ -136,24 +146,45 @@ private struct GeneralTab: View {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         isRecording = false
+        heldKeys = []
     }
 
+    /// Chord capture: every key pressed joins the chord; the first release
+    /// commits whatever is held at that moment.
     private func handleCapture(_ event: NSEvent) {
         let keyCode = Int64(event.keyCode)
-        if event.type == .flagsChanged {
-            guard let label = HotkeyConfig.modifierLabel(for: keyCode),
-                  let flag = HotkeyConfig.modifierFlag(for: keyCode) else { return }
-            // Only accept the press, not the release.
+        switch event.type {
+        case .flagsChanged:
+            guard let flag = HotkeyConfig.modifierFlag(for: keyCode),
+                  let label = HotkeyConfig.modifierLabel(for: keyCode) else { return }
             let cgFlags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
-            guard cgFlags.contains(flag) else { return }
-            apply(HotkeyConfig(keyCode: keyCode, isModifier: true, label: label))
-        } else {
+            if cgFlags.contains(flag) {
+                keyPressed(HotkeyKey(keyCode: keyCode, isModifier: true, label: label))
+            } else {
+                keyReleased(keyCode)
+            }
+        case .keyDown:
+            if event.isARepeat { return }
             if keyCode == 53 { // esc cancels
                 stopRecording()
                 return
             }
-            apply(HotkeyConfig(keyCode: keyCode, isModifier: false, label: Self.keyLabel(for: event)))
+            keyPressed(HotkeyKey(keyCode: keyCode, isModifier: false, label: Self.keyLabel(for: event)))
+        case .keyUp:
+            keyReleased(keyCode)
+        default:
+            break
         }
+    }
+
+    private func keyPressed(_ key: HotkeyKey) {
+        guard !heldKeys.contains(where: { $0.keyCode == key.keyCode }) else { return }
+        heldKeys.append(key)
+    }
+
+    private func keyReleased(_ keyCode: Int64) {
+        guard heldKeys.contains(where: { $0.keyCode == keyCode }) else { return }
+        apply(HotkeyConfig(keys: heldKeys))
     }
 
     private func apply(_ config: HotkeyConfig) {
