@@ -29,15 +29,15 @@ struct OnboardingView: View {
                 Spacer()
                 switch step {
                 case 0:
-                    Button("Continue") { step = 1 }
+                    Button("Seize Power") { step = 1 }
                         .buttonStyle(.borderedProminent)
                         .disabled(!(axGranted && micGranted))
                 case 1:
-                    Button("Continue") { step = 2 }
+                    Button("Onward") { step = 2 }
                         .buttonStyle(.borderedProminent)
                         .disabled(appState.modelPhase != .ready)
                 default:
-                    Button("Start Dictating") { onFinished() }
+                    Button("Begin Your Reign") { onFinished() }
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -63,15 +63,15 @@ struct OnboardingView: View {
 
     private var permissionsStep: some View {
         VStack(alignment: .leading, spacing: 18) {
-            header(icon: "mic.fill",
-                   title: "Welcome to Dictator",
-                   subtitle: "Local dictation for your Mac. Hold a key, speak, and the text appears at your cursor — nothing ever leaves this machine.")
+            header(icon: "crown.fill",
+                   title: "Welcome, Supreme Leader",
+                   subtitle: "Local dictation for your Mac. Hold a key, speak, and your word becomes text at the cursor — and like any good dictatorship, nothing ever leaves the country.")
 
-            Text("Dictator needs two permissions:")
+            Text("Every regime rests on two pillars:")
                 .font(.headline)
 
             grantRow(name: "Microphone",
-                     detail: "To record your voice.",
+                     detail: "To hear your every word.",
                      granted: micGranted) {
                 AVCaptureDevice.requestAccess(for: .audio) { granted in
                     DispatchQueue.main.async { micGranted = granted }
@@ -79,7 +79,7 @@ struct OnboardingView: View {
             }
 
             grantRow(name: "Accessibility",
-                     detail: "For the global shortcut and inserting text at the cursor.",
+                     detail: "Absolute power — needed for the global shortcut and to type your decrees anywhere.",
                      granted: axGranted) {
                 let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
                 AXIsProcessTrustedWithOptions(options)
@@ -100,7 +100,7 @@ struct OnboardingView: View {
             }
             Spacer()
             if !granted {
-                Button("Grant…", action: action)
+                Button("Bestow…", action: action)
             }
         }
         .padding(12)
@@ -112,30 +112,30 @@ struct OnboardingView: View {
     private var modelStep: some View {
         VStack(alignment: .leading, spacing: 18) {
             header(icon: "arrow.down.circle",
-                   title: "Speech model",
-                   subtitle: "Dictator transcribes with Whisper, fully on-device. The model downloads once and then works offline forever.")
+                   title: "Recruit your scribe",
+                   subtitle: "Dictator transcribes with Whisper, fully on-device. The scribe is hired once and then serves you loyally, offline, forever.")
 
             VStack(alignment: .leading, spacing: 10) {
                 switch appState.modelPhase {
                 case .missing:
-                    Label("Waiting for download to start…", systemImage: "hourglass")
+                    Label("Summoning a scribe…", systemImage: "hourglass")
                         .foregroundStyle(.secondary)
                 case .downloading(let progress):
                     ProgressView(value: progress) {
-                        Text("Downloading \(WhisperModel.byID(Settings.modelID).label)")
+                        Text("Recruiting \(WhisperModel.byID(Settings.modelID).label)")
                     } currentValueLabel: {
                         Text("\(Int(progress * 100))%")
                     }
                 case .loading:
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("Loading model…")
+                        Text("The scribe reports for duty…")
                     }
                 case .ready:
-                    Label("Model ready", systemImage: "checkmark.circle.fill")
+                    Label("The scribe awaits your orders", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                 case .failed:
-                    Label("Download failed — check your connection. You can retry from the menu bar.", systemImage: "exclamationmark.triangle")
+                    Label("The recruit deserted — check your connection. You can retry from the menu bar.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.red)
                 }
             }
@@ -150,8 +150,8 @@ struct OnboardingView: View {
     private var tryItStep: some View {
         VStack(alignment: .leading, spacing: 18) {
             header(icon: "waveform",
-                   title: "Try it",
-                   subtitle: "Click into the field below, hold \(Settings.hotkey.label), speak, and release. Double-tap \(Settings.hotkey.label) for hands-free mode; Esc cancels.")
+                   title: "Issue your first decree",
+                   subtitle: "Click into the field below, hold \(Settings.hotkey.label), address the nation, and release. Double-tap \(Settings.hotkey.label) to declare martial law (hands-free); Esc withdraws the decree.")
 
             TextEditor(text: $playground)
                 .font(.body)
@@ -160,8 +160,17 @@ struct OnboardingView: View {
                 .frame(minHeight: 120)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.12)))
+                .overlay(alignment: .topLeading) {
+                    if playground.isEmpty {
+                        Text("Your first decree will be inscribed here…")
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 8)
+                            .padding(.leading, 13)
+                            .allowsHitTesting(false)
+                    }
+                }
 
-            Text("Tip: add names and jargon under Settings → Dictionary so they always come out right.")
+            Text("Tip: teach the scribe names and jargon under Settings → Censorship so they always come out right.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -193,7 +202,7 @@ final class OnboardingWindowController {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "Welcome"
+            window.title = "Coronation"
             window.contentView = NSHostingView(rootView: view)
             window.isReleasedWhenClosed = false
             window.center()

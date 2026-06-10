@@ -27,6 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var keyDownTime: Date?
     private var lastTapTime: Date?
     private var isLocked = false
+    // Text selected when recording started → the speech may be an edit
+    // instruction for it (AICleanup.edit decides instruction vs. dictation).
+    private var selectionAtStart: String?
     private var pendingDiscard: DispatchWorkItem?
     private let tapMaxDuration: TimeInterval = 0.35
     private let doubleTapWindow: TimeInterval = 0.4
@@ -100,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func prepareModel() {
+        modelManager.ensureVADModel()
         let model = WhisperModel.byID(Settings.modelID)
         if modelManager.isDownloaded(model) {
             loadModel(at: modelManager.localURL(for: model))
@@ -137,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         guard state == .idle, appState.modelPhase == .ready else { return }
+        selectionAtStart = (Settings.aiCleanup && AICleanup.isAvailable) ? Selection.read() : nil
         do {
             try recorder.start()
             state = .recording
@@ -160,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.cancelRecording()
-                self.indicator.flashFailure("Hold \(self.hotkeyListener.config.label) to dictate")
+                self.indicator.flashFailure("Hold \(self.hotkeyListener.config.label) to issue a decree")
             }
             pendingDiscard = work
             DispatchQueue.main.asyncAfter(deadline: .now() + doubleTapWindow, execute: work)
@@ -173,7 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard state == .recording else { return }
         pendingDiscard?.cancel()
         cancelRecording()
-        indicator.flashFailure("Cancelled")
+        indicator.flashFailure("Decree withdrawn")
     }
 
     private func cancelRecording() {
@@ -182,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pendingDiscard = nil
         isLocked = false
         lastTapTime = nil
+        selectionAtStart = nil
         state = .idle
         indicator.hide()
         updateStatusIcon()
@@ -199,7 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Ignore accidental taps shorter than half a second.
         guard samples.count > Int(AudioRecorder.sampleRate / 2) else {
             state = .idle
-            indicator.flashFailure("Too short — try again")
+            indicator.flashFailure("Too short — the people expect a real speech")
             updateStatusIcon()
             return
         }
@@ -209,7 +215,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         indicator.show(.processing)
         updateStatusIcon()
 
-        transcriber.transcribe(samples: samples, language: Settings.language) { [weak self] text in
+        let selection = selectionAtStart
+        selectionAtStart = nil
+        transcriber.transcribe(samples: samples,
+                               language: Settings.language,
+                               prompt: TextCleaner.vocabularyPrompt(),
+                               vadModelPath: modelManager.vadModelPath) { [weak self] text in
             guard let self else { return }
             let raw = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let cleaned = TextCleaner.clean(raw)
@@ -219,8 +230,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             if Settings.aiCleanup && AICleanup.isAvailable {
                 Task {
-                    let polished = await AICleanup.clean(cleaned)
-                    await MainActor.run { self.finish(polished, raw: raw, duration: duration) }
+                    let result: String
+                    if let selection, let edited = await AICleanup.edit(selection: selection, speech: cleaned) {
+                        result = edited
+                    } else {
+                        result = await AICleanup.clean(cleaned)
+                    }
+                    await MainActor.run { self.finish(result, raw: raw, duration: duration) }
                 }
             } else {
                 self.finish(cleaned, raw: raw, duration: duration)
@@ -232,15 +248,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         state = .idle
         updateStatusIcon()
         guard let text, !text.isEmpty else {
-            indicator.flashFailure("Didn't catch that")
+            indicator.flashFailure("The scribe heard nothing")
             return
         }
         Paster.paste(text)
         history.add(text, raw: raw, duration: duration)
-        let snippet = text.count > 60 ? String(text.prefix(60)) + "…" : text
-        indicator.flashSuccess(snippet)
+        indicator.flashSuccess(Self.propaganda.randomElement()!)
         rebuildMenu()
     }
+
+    /// Success flash lines — the regime celebrates every decree.
+    private static let propaganda = [
+        "Glorious.",
+        "The people rejoice.",
+        "History will remember this.",
+        "Another flawless decree.",
+        "Approval rating: 100%. As always.",
+        "The nation applauds as one.",
+        "Statues will be erected.",
+        "The scribe weeps with gratitude.",
+        "Decree enacted. Resistance: none.",
+        "The Ministry approves.",
+        "Inscribed in the eternal record.",
+        "The Five-Year Plan advances.",
+    ]
 
     private func playSound(_ name: String, volume: Float) {
         guard Settings.soundFeedback, let sound = NSSound(named: name) else { return }
@@ -253,9 +284,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatusIcon() {
         let symbol: String
         switch state {
-        case .idle: symbol = "mic"
+        case .idle: symbol = "crown.fill"
         case .recording: symbol = "waveform"
-        case .processing: symbol = "ellipsis.circle"
+        case .processing: symbol = "hourglass"
         }
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Dictator")
         image?.isTemplate = true
@@ -266,11 +297,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
 
         menu.addItem(disabledItem(statusLine()))
-        menu.addItem(disabledItem("Hold \(hotkeyListener.config.label) and speak — or double-tap for hands-free"))
+        menu.addItem(disabledItem("Hold \(hotkeyListener.config.label) and address the nation — double-tap to seize the floor"))
         menu.addItem(.separator())
 
         if !AXIsProcessTrusted() {
-            let item = NSMenuItem(title: "⚠️ Grant Accessibility permission…",
+            let item = NSMenuItem(title: "⚠️ Grant absolute power (Accessibility)…",
                                   action: #selector(openAccessibilitySettings), keyEquivalent: "")
             item.target = self
             menu.addItem(item)
@@ -278,7 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if case .failed = appState.modelPhase {
-            let item = NSMenuItem(title: "⚠️ Model failed — retry download",
+            let item = NSMenuItem(title: "⚠️ The regime has collapsed — retry download",
                                   action: #selector(retryModel), keyEquivalent: "")
             item.target = self
             menu.addItem(item)
@@ -295,12 +326,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 menuItem.representedObject = item.text
                 recentMenu.addItem(menuItem)
             }
-            let recentItem = NSMenuItem(title: "Recent Dictations", action: nil, keyEquivalent: "")
+            let recentItem = NSMenuItem(title: "Recent Decrees", action: nil, keyEquivalent: "")
             recentItem.submenu = recentMenu
             menu.addItem(recentItem)
         }
 
-        let historyItem = NSMenuItem(title: "History…", action: #selector(openHistory), keyEquivalent: "h")
+        let historyItem = NSMenuItem(title: "State Archives…", action: #selector(openHistory), keyEquivalent: "h")
         historyItem.target = self
         menu.addItem(historyItem)
 
@@ -310,7 +341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "Quit Dictator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "Overthrow Dictator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quitItem)
 
         statusItem.menu = menu
@@ -318,11 +349,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func statusLine() -> String {
         switch appState.modelPhase {
-        case .missing: return "Model not downloaded"
-        case .downloading(let progress): return "Downloading model… \(Int(progress * 100))%"
-        case .loading: return "Loading model…"
-        case .ready: return "Ready"
-        case .failed: return "Model failed to load"
+        case .missing: return "Powerless — model not downloaded"
+        case .downloading(let progress): return "Seizing power… \(Int(progress * 100))%"
+        case .loading: return "Consolidating power…"
+        case .ready: return "The Dictator is listening"
+        case .failed: return "Coup failed — model didn't load"
         }
     }
 

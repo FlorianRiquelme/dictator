@@ -48,12 +48,13 @@ struct IndicatorView: View {
     @ObservedObject var model: IndicatorModel
 
     static let matrixGreen = Color(red: 0.0, green: 1.0, blue: 0.25)
+    static let imperialGold = Color(red: 0.85, green: 0.68, blue: 0.21)
 
     private var tint: Color {
         switch model.state {
-        case .recording: return model.locked ? .orange : Self.matrixGreen
+        case .recording: return model.locked ? .red : Self.matrixGreen
         case .processing: return .secondary
-        case .success: return .green
+        case .success: return Self.imperialGold
         case .failure: return .secondary
         }
     }
@@ -67,25 +68,31 @@ struct IndicatorView: View {
                     .foregroundStyle(tint)
                     .contentTransition(.symbolEffect(.replace))
                 // Waves stay matrix green even in locked mode; the lock icon
-                // and border carry the orange.
+                // and border carry the red.
                 WaveformView(levels: model.levels, tint: Self.matrixGreen)
                 if model.locked {
-                    Text("tap \(model.stopHint) to stop")
+                    Text("Martial Law")
+                        .font(.system(size: 12, weight: .bold).smallCaps())
+                        .foregroundStyle(.red)
+                    Text("tap \(model.stopHint) to end the speech")
                         .foregroundStyle(.secondary)
                 }
             case .processing:
                 ProgressView()
                     .controlSize(.small)
-                Text("Transcribing…")
+                Text("Taking dictation…")
                     .foregroundStyle(.secondary)
             case .success(let text):
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.green)
+                Image(systemName: "laurel.leading")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Self.imperialGold)
                 Text(text)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .foregroundStyle(.secondary)
+                Image(systemName: "laurel.trailing")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Self.imperialGold)
             case .failure(let message):
                 Image(systemName: "mic.slash.fill")
                     .font(.system(size: 11, weight: .semibold))

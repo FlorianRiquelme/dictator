@@ -17,15 +17,16 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 | `AppState.swift` | ObservableObject with the model lifecycle phase, shared by menu/settings/onboarding |
 | `HotkeyListener.swift` | Global CGEvent tap (active, not listen-only); the shortcut is a chord of any keys — each constituent tracked via flagsChanged (modifiers) or keyDown/keyUp; chord is down while all keys are held; key events that complete the chord are swallowed so combos don't type into the frontmost app; also fires `onEscape` |
 | `Settings.swift` | UserDefaults-backed settings; `HotkeyConfig` (array of `HotkeyKey`: keyCode + isModifier + label; legacy single-key and flags-combo JSON still decodes); onboarding flag; all-time stats counters |
-| `SettingsWindow.swift` | SwiftUI settings, 3 tabs: General (shortcut, language, AI cleanup, sounds, login item, permissions), Models (download/select/delete with progress), Dictionary (in-app editor) |
+| `SettingsWindow.swift` | SwiftUI settings, 3 tabs (dictator-themed labels): Regime (shortcut, language, AI cleanup, sounds, login item, permissions), Scribes (models: download/select/delete with progress), Censorship (dictionary editor) |
 | `Onboarding.swift` | First-run 3-step flow (permissions → model download → try-it field); gated by `Settings.onboardingDone` |
 | `AudioRecorder.swift` | AVAudioEngine tap → AVAudioConverter → 16 kHz mono Float32 buffer; emits RMS levels |
-| `Transcriber.swift` | whisper.cpp C API wrapper on a serial queue; model load + transcribe |
+| `Transcriber.swift` | whisper.cpp C API wrapper on a serial queue; model load + transcribe; dictionary written forms fed as `initial_prompt`; Silero VAD (via `params.vad`) drops non-speech audio so silence yields no segments |
 | `ModelManager.swift` | Model catalog (large-v3-turbo default) + URLSession download with progress |
-| `TextCleaner.swift` | Personal dictionary (`spoken = Written` lines) + conservative filler regex |
-| `AICleanup.swift` | FoundationModels (on-device) polish pass; falls back to input on any failure |
+| `TextCleaner.swift` | Personal dictionary (`spoken = Written` lines) + conservative filler regex; `vocabularyPrompt()` exposes written forms for whisper |
+| `AICleanup.swift` | FoundationModels (on-device) polish pass; falls back to input on any failure; `edit(selection:speech:)` voice-edits selected text (model decides instruction vs. replacement dictation) |
+| `Selection.swift` | Reads the focused element's selected text via AX; nil if nothing selected, app doesn't expose it, or > 4000 chars |
 | `Paster.swift` | Pasteboard swap + synthesized ⌘V + clipboard restore after 0.8 s |
-| `Indicator.swift` | Floating click-through NSPanel pill: live waveform while recording, lock state, transient success flash (pasted snippet) and failure hints — never disappears silently |
+| `Indicator.swift` | Floating click-through NSPanel pill: live waveform while recording, lock state ("Martial Law"), transient success flash (random propaganda line from `AppDelegate.propaganda`, gold laurels) and failure hints — never disappears silently |
 | `History.swift` | Last 50 dictations (final + raw text + duration), JSON-persisted; all-time stats (words, WPM, time saved) |
 | `HistoryWindow.swift` | History window: stats header, search, raw-vs-cleaned comparison, copy |
 
@@ -36,6 +37,7 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 - Second tap within 0.4 s → **locked hands-free mode**; next tap (key down) stops & processes. Audio from the first tap onward is kept.
 - Esc during recording → cancel (Esc is deliberately passed through the tap, so the frontmost app also receives it; Esc is also the only key that can't be part of a chord — it cancels shortcut recording too).
 - Recordings under 0.5 s of audio are discarded with a "too short" flash; empty transcriptions flash "didn't catch that".
+- If text is selected when recording starts (and AI cleanup is on), the speech goes through `AICleanup.edit`: instructions ("make this shorter") rewrite the selection, anything else is treated as replacement dictation. Falls back to the normal polish path if the edit pass fails.
 
 ## Signing & TCC — the big gotcha
 
@@ -51,8 +53,10 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 - Filler regex deliberately excludes "um" and "er" (real German/English words). AI cleanup handles those contextually.
 - FoundationModels needs Apple Intelligence enabled; `AICleanup.isAvailable` guards it and the menu shows why when unavailable.
 - Whisper/ggml logs are silenced via `whisper_log_set`/`ggml_log_set` (`Transcriber.silenceLogs()`).
+- Silence hallucinations ("you", "Vielen Dank."): `whisper_full_get_segment_no_speech_prob` always returns 0 for this build/model (verified empirically with a zeros-input probe), so OpenAI's no-speech heuristic can't work — and hallucinated segments are *high*-confidence, so logprob filters can't either. The fix is Silero VAD (`params.vad` + ~1 MB `ggml-silero-v5.1.2.bin`, quietly downloaded by `ModelManager.ensureVADModel()` into `models/`); silence then produces zero segments. If the VAD file is missing (download failed), transcription still works, just without the silence guard.
 - ggml's Metal backend SIGABRTs in an exit-time static destructor (`ggml_metal_rsets_free`) once a model was loaded — any normal `exit()` (menu Quit) crashed. `applicationShouldTerminate` calls `_exit(0)` to skip atexit teardown; all persistent state is written at mutation time.
 - AppKit's layout-loop guard ("more Update Constraints in Window passes than there are views") crashed the resizable history window. Three feeders, all to avoid in SwiftUI-in-NSWindow code here: NSHostingView driving window size via constraints (set `hostingView.sizingOptions = []` + `contentMinSize` for resizable windows), views inserted/removed on hover inside List rows (toggle `.opacity` instead), and auto-updating `Text(date, format: .relative)` in rows.
+- Accessory apps have no main menu, so key equivalents (⌘V/⌘C/⌘A) do nothing in Dictator's own windows — including the synthesized ⌘V from `Paster` when dictating into the onboarding try-it field. `main.swift` installs an invisible Edit menu to fix this; don't remove it.
 - App data: `~/Library/Application Support/Dictator/` (models ~1.6 GB, `dictionary.txt`, `history.json`).
 
 ## Verify a change

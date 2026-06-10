@@ -20,7 +20,7 @@ struct HistoryView: View {
 
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search dictations", text: $query)
+                TextField("Search the archives", text: $query)
                     .textFieldStyle(.plain)
                 if !query.isEmpty {
                     Button {
@@ -41,7 +41,7 @@ struct HistoryView: View {
                     Image(systemName: "waveform")
                         .font(.system(size: 28))
                         .foregroundStyle(.tertiary)
-                    Text(query.isEmpty ? "No dictations yet" : "No matches")
+                    Text(query.isEmpty ? "No decrees issued yet" : "No record of that. It never happened.")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -56,7 +56,7 @@ struct HistoryView: View {
             Divider()
             HStack {
                 Spacer()
-                Button("Clear History") { history.clear() }
+                Button("Rewrite History") { history.clear() }
                     .disabled(history.items.isEmpty)
             }
             .padding(10)
@@ -65,13 +65,31 @@ struct HistoryView: View {
 
     private var statsHeader: some View {
         let stats = history.stats()
-        return HStack(spacing: 0) {
-            statTile(value: "\(stats.wordsToday)", label: "Words today")
-            statTile(value: "\(stats.wordsTotal)", label: "Words total")
-            statTile(value: stats.averageWPM.map { "\(Int($0))" } ?? "–", label: "Words / min")
-            statTile(value: Self.formatSaved(stats.secondsSaved), label: "Time saved")
+        return VStack(spacing: 10) {
+            HStack(spacing: 0) {
+                statTile(value: "\(stats.wordsToday)", label: "Decreed today")
+                statTile(value: "\(stats.wordsTotal)", label: "Decreed all-time")
+                statTile(value: stats.averageWPM.map { "\(Int($0))" } ?? "–", label: "Words / min")
+                statTile(value: Self.formatSaved(stats.secondsSaved), label: "Toil avoided")
+            }
+            fiveYearPlan(wordsTotal: stats.wordsTotal)
         }
         .padding(.vertical, 14)
+    }
+
+    private func fiveYearPlan(wordsTotal: Int) -> some View {
+        let goal = 1_000_000
+        let fraction = min(1, Double(wordsTotal) / Double(goal))
+        return VStack(spacing: 3) {
+            ProgressView(value: fraction)
+                .controlSize(.small)
+            Text(wordsTotal >= goal
+                 ? "Five-Year Plan fulfilled ahead of schedule. A new plan will be announced."
+                 : "Five-Year Plan: \(String(format: "%.2f", fraction * 100))% of 1,000,000 words decreed")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 16)
     }
 
     private func statTile(value: String, label: String) -> some View {
@@ -171,7 +189,7 @@ final class HistoryWindowController {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "Dictation History"
+            window.title = "State Archives"
             let hostingView = NSHostingView(rootView: HistoryView(history: history))
             // Don't let SwiftUI drive the window size via constraints — in a
             // user-resizable window that feeds back into layout until AppKit's

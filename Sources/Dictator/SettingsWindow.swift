@@ -12,11 +12,11 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralTab(onHotkeyChange: onHotkeyChange)
-                .tabItem { Label("General", systemImage: "gearshape") }
+                .tabItem { Label("Regime", systemImage: "building.columns") }
             ModelsTab(appState: appState, modelManager: modelManager, onSelectModel: onSelectModel)
-                .tabItem { Label("Models", systemImage: "cpu") }
+                .tabItem { Label("Scribes", systemImage: "scroll") }
             DictionaryTab()
-                .tabItem { Label("Dictionary", systemImage: "character.book.closed") }
+                .tabItem { Label("Censorship", systemImage: "character.book.closed") }
         }
         .frame(width: 520, height: 460)
     }
@@ -42,7 +42,7 @@ private struct GeneralTab: View {
 
     var body: some View {
         Form {
-            Section("Dictation Shortcut") {
+            Section("Chain of Command (shortcut)") {
                 HStack {
                     Text(recorderText)
                         .font(.system(.body, design: .monospaced))
@@ -57,38 +57,38 @@ private struct GeneralTab: View {
                             RoundedRectangle(cornerRadius: 6)
                                 .strokeBorder(isRecording ? Color.accentColor : Color.primary.opacity(0.15))
                         )
-                    Button(isRecording ? "Cancel" : "Change…") {
+                    Button(isRecording ? "Cancel" : "Reassign…") {
                         isRecording ? stopRecording() : startRecording()
                     }
                 }
                 Text(isRecording
-                     ? "Hold the key — or any keys together — you want as your shortcut; it's saved when you let go. Esc cancels."
-                     : "Hold to talk, release to insert. Double-tap for hands-free; tap again to stop. Esc cancels.")
+                     ? "Hold the key — or any keys together — that shall summon the regime; saved when you let go. Esc cancels."
+                     : "Hold to address the nation, release to enact. Double-tap for hands-free rule; tap again to stop. Esc cancels.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Dictation") {
-                Picker("Language", selection: $language) {
+            Section("Affairs of State") {
+                Picker("Official state language", selection: $language) {
                     ForEach(Language.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 .onChange(of: language) { _, newValue in Settings.language = newValue }
 
                 if AICleanup.isAvailable {
-                    Toggle("AI cleanup (on-device)", isOn: $aiCleanup)
+                    Toggle("Ministry of Truth — AI cleanup (on-device)", isOn: $aiCleanup)
                         .onChange(of: aiCleanup) { _, newValue in Settings.aiCleanup = newValue }
                 } else {
-                    Toggle("AI cleanup (on-device)", isOn: .constant(false))
+                    Toggle("Ministry of Truth — AI cleanup (on-device)", isOn: .constant(false))
                         .disabled(true)
-                    Text("Unavailable — enable Apple Intelligence in System Settings.")
+                    Text("The Ministry is closed — enable Apple Intelligence in System Settings.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
-                Toggle("Sound feedback", isOn: $soundFeedback)
+                Toggle("Ceremonial fanfare (sound feedback)", isOn: $soundFeedback)
                     .onChange(of: soundFeedback) { _, newValue in Settings.soundFeedback = newValue }
 
-                Toggle("Launch at login", isOn: $launchAtLogin)
+                Toggle("Eternal rule (launch at login)", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, newValue in
                         do {
                             if newValue {
@@ -102,17 +102,17 @@ private struct GeneralTab: View {
                     }
             }
 
-            Section("Permissions") {
+            Section("Instruments of Power") {
                 PermissionRow(
                     name: "Accessibility",
                     granted: axGranted,
-                    detail: "Required for the global shortcut and pasting.",
+                    detail: "Absolute power — required for the global shortcut and pasting.",
                     pane: "Privacy_Accessibility"
                 )
                 PermissionRow(
                     name: "Microphone",
                     granted: micGranted,
-                    detail: "Required to record your voice.",
+                    detail: "To hear your every word.",
                     pane: "Privacy_Microphone"
                 )
             }
@@ -129,7 +129,7 @@ private struct GeneralTab: View {
 
     private var recorderText: String {
         guard isRecording else { return hotkey.label }
-        guard !heldKeys.isEmpty else { return "Press a key…" }
+        guard !heldKeys.isEmpty else { return "Awaiting orders…" }
         return heldKeys.map(\.label).joined(separator: " ") + "…"
     }
 
@@ -229,7 +229,7 @@ struct PermissionRow: View {
             }
             Spacer()
             if !granted {
-                Button("Open Settings…") {
+                Button("Petition macOS…") {
                     let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!
                     NSWorkspace.shared.open(url)
                 }
@@ -249,13 +249,13 @@ private struct ModelsTab: View {
 
     var body: some View {
         Form {
-            Section("Whisper Model") {
+            Section("Court Scribes (Whisper models)") {
                 ForEach(WhisperModel.all, id: \.id) { model in
                     modelRow(model)
                 }
             }
             Section {
-                Text("Models are stored in ~/Library/Application Support/Dictator/models. Switching to a model that isn't downloaded starts the download.")
+                Text("Scribes are housed in ~/Library/Application Support/Dictator/models. Appointing a scribe who hasn't been recruited starts the download.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -273,7 +273,7 @@ private struct ModelsTab: View {
                 if isActive {
                     statusLine
                 } else {
-                    Text(downloaded ? "Downloaded" : "Not downloaded")
+                    Text(downloaded ? "Awaiting orders" : "Not yet recruited")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -283,7 +283,7 @@ private struct ModelsTab: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Color.accentColor)
             } else {
-                Button(downloaded ? "Use" : "Download & Use") {
+                Button(downloaded ? "Appoint" : "Recruit & Appoint") {
                     selectedID = model.id
                     onSelectModel(model.id)
                 }
@@ -295,6 +295,7 @@ private struct ModelsTab: View {
                     } label: {
                         Image(systemName: "trash")
                     }
+                    .help("Execute (delete the model)")
                 }
             }
         }
@@ -305,19 +306,19 @@ private struct ModelsTab: View {
     private var statusLine: some View {
         switch appState.modelPhase {
         case .missing:
-            Text("Not downloaded").font(.caption).foregroundStyle(.secondary)
+            Text("Not yet recruited").font(.caption).foregroundStyle(.secondary)
         case .downloading(let progress):
             ProgressView(value: progress)
                 .frame(maxWidth: 180)
-            Text("Downloading… \(Int(progress * 100))%")
+            Text("Recruiting… \(Int(progress * 100))%")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case .loading:
-            Text("Loading…").font(.caption).foregroundStyle(.secondary)
+            Text("Reporting for duty…").font(.caption).foregroundStyle(.secondary)
         case .ready:
-            Text("Active").font(.caption).foregroundStyle(.green)
+            Text("In service").font(.caption).foregroundStyle(.green)
         case .failed:
-            Text("Failed to load").font(.caption).foregroundStyle(.red)
+            Text("Defected (failed to load)").font(.caption).foregroundStyle(.red)
         }
     }
 }
@@ -330,7 +331,7 @@ private struct DictionaryTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("One replacement per line: spoken form = written form. Matching is case-insensitive, whole words. Lines starting with # are ignored.")
+            Text("The regime decides how words are written. One replacement per line: spoken form = written form. Matching is case-insensitive, whole words. Lines starting with # are ignored.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -342,11 +343,11 @@ private struct DictionaryTab: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12)))
 
             HStack {
-                Text("Applied to every dictation, before AI cleanup.")
+                Text("Enforced on every decree, before the Ministry of Truth.")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                 Spacer()
-                Button("Save") { save() }
+                Button("Enact") { save() }
                     .keyboardShortcut("s")
                     .disabled(content == savedContent)
             }
@@ -389,7 +390,7 @@ final class SettingsWindowController {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "Dictator Settings"
+            window.title = "Ministry of Settings"
             window.contentView = NSHostingView(rootView: view)
             window.isReleasedWhenClosed = false
             window.setContentSize(window.contentView!.fittingSize)
