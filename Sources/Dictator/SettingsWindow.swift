@@ -1,22 +1,47 @@
 import AppKit
 import AVFoundation
+import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
+    @ObservedObject var appState: AppState
+    var modelManager: ModelManager
+    var onHotkeyChange: (HotkeyConfig) -> Void
+    var onSelectModel: (String) -> Void
+
+    var body: some View {
+        TabView {
+            GeneralTab(onHotkeyChange: onHotkeyChange)
+                .tabItem { Label("General", systemImage: "gearshape") }
+            ModelsTab(appState: appState, modelManager: modelManager, onSelectModel: onSelectModel)
+                .tabItem { Label("Models", systemImage: "cpu") }
+            DictionaryTab()
+                .tabItem { Label("Dictionary", systemImage: "character.book.closed") }
+        }
+        .frame(width: 520, height: 460)
+    }
+}
+
+// MARK: - General
+
+private struct GeneralTab: View {
     var onHotkeyChange: (HotkeyConfig) -> Void
 
     @State private var hotkey = Settings.hotkey
     @State private var isRecording = false
     @State private var monitor: Any?
+    @State private var language = Settings.language
+    @State private var aiCleanup = Settings.aiCleanup
+    @State private var soundFeedback = Settings.soundFeedback
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var axGranted = AXIsProcessTrusted()
     @State private var micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
 
     private let refresh = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Dictation Shortcut").font(.headline)
+        Form {
+            Section("Dictation Shortcut") {
                 HStack {
                     Text(isRecording ? "Press a key…" : hotkey.label)
                         .font(.system(.body, design: .monospaced))
@@ -35,22 +60,53 @@ struct SettingsView: View {
                         isRecording ? stopRecording() : startRecording()
                     }
                 }
-                Text("Hold to talk, release to insert. Double-tap for hands-free; tap again to stop.")
+                Text("Hold to talk, release to insert. Double-tap for hands-free; tap again to stop. Esc cancels.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Divider()
+            Section("Dictation") {
+                Picker("Language", selection: $language) {
+                    ForEach(Language.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .onChange(of: language) { _, newValue in Settings.language = newValue }
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Permissions").font(.headline)
-                permissionRow(
+                if AICleanup.isAvailable {
+                    Toggle("AI cleanup (on-device)", isOn: $aiCleanup)
+                        .onChange(of: aiCleanup) { _, newValue in Settings.aiCleanup = newValue }
+                } else {
+                    Toggle("AI cleanup (on-device)", isOn: .constant(false))
+                        .disabled(true)
+                    Text("Unavailable — enable Apple Intelligence in System Settings.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Toggle("Sound feedback", isOn: $soundFeedback)
+                    .onChange(of: soundFeedback) { _, newValue in Settings.soundFeedback = newValue }
+
+                Toggle("Launch at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, newValue in
+                        do {
+                            if newValue {
+                                try SMAppService.mainApp.register()
+                            } else {
+                                try SMAppService.mainApp.unregister()
+                            }
+                        } catch {
+                            launchAtLogin = SMAppService.mainApp.status == .enabled
+                        }
+                    }
+            }
+
+            Section("Permissions") {
+                PermissionRow(
                     name: "Accessibility",
                     granted: axGranted,
                     detail: "Required for the global shortcut and pasting.",
                     pane: "Privacy_Accessibility"
                 )
-                permissionRow(
+                PermissionRow(
                     name: "Microphone",
                     granted: micGranted,
                     detail: "Required to record your voice.",
@@ -58,8 +114,7 @@ struct SettingsView: View {
                 )
             }
         }
-        .padding(20)
-        .frame(width: 420)
+        .formStyle(.grouped)
         .onReceive(refresh) { _ in
             axGranted = AXIsProcessTrusted()
             micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
@@ -67,25 +122,7 @@ struct SettingsView: View {
         .onDisappear { stopRecording() }
     }
 
-    private func permissionRow(name: String, granted: Bool, detail: String, pane: String) -> some View {
-        HStack {
-            Image(systemName: granted ? "checkmark.circle.fill" : "xmark.circle.fill")
-                .foregroundStyle(granted ? .green : .red)
-            VStack(alignment: .leading) {
-                Text(name)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if !granted {
-                Button("Open Settings…") {
-                    let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!
-                    NSWorkspace.shared.open(url)
-                }
-            }
-        }
-    }
-
-    // MARK: - Shortcut recording
+    // MARK: Shortcut recording
 
     private func startRecording() {
         isRecording = true
@@ -145,12 +182,176 @@ struct SettingsView: View {
     }
 }
 
+struct PermissionRow: View {
+    let name: String
+    let granted: Bool
+    let detail: String
+    let pane: String
+
+    var body: some View {
+        HStack {
+            Image(systemName: granted ? "checkmark.circle.fill" : "xmark.circle.fill")
+                .foregroundStyle(granted ? .green : .red)
+            VStack(alignment: .leading) {
+                Text(name)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !granted {
+                Button("Open Settings…") {
+                    let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Models
+
+private struct ModelsTab: View {
+    @ObservedObject var appState: AppState
+    var modelManager: ModelManager
+    var onSelectModel: (String) -> Void
+
+    @State private var selectedID = Settings.modelID
+
+    var body: some View {
+        Form {
+            Section("Whisper Model") {
+                ForEach(WhisperModel.all, id: \.id) { model in
+                    modelRow(model)
+                }
+            }
+            Section {
+                Text("Models are stored in ~/Library/Application Support/Dictator/models. Switching to a model that isn't downloaded starts the download.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func modelRow(_ model: WhisperModel) -> some View {
+        let isActive = model.id == selectedID
+        let downloaded = modelManager.isDownloaded(model)
+
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.label)
+                if isActive {
+                    statusLine
+                } else {
+                    Text(downloaded ? "Downloaded" : "Not downloaded")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if isActive {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Color.accentColor)
+            } else {
+                Button(downloaded ? "Use" : "Download & Use") {
+                    selectedID = model.id
+                    onSelectModel(model.id)
+                }
+                if downloaded {
+                    Button(role: .destructive) {
+                        try? FileManager.default.removeItem(at: modelManager.localURL(for: model))
+                        // Poke the shared state so the row re-renders.
+                        appState.objectWillChange.send()
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private var statusLine: some View {
+        switch appState.modelPhase {
+        case .missing:
+            Text("Not downloaded").font(.caption).foregroundStyle(.secondary)
+        case .downloading(let progress):
+            ProgressView(value: progress)
+                .frame(maxWidth: 180)
+            Text("Downloading… \(Int(progress * 100))%")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .loading:
+            Text("Loading…").font(.caption).foregroundStyle(.secondary)
+        case .ready:
+            Text("Active").font(.caption).foregroundStyle(.green)
+        case .failed:
+            Text("Failed to load").font(.caption).foregroundStyle(.red)
+        }
+    }
+}
+
+// MARK: - Dictionary
+
+private struct DictionaryTab: View {
+    @State private var content = ""
+    @State private var savedContent = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("One replacement per line: spoken form = written form. Matching is case-insensitive, whole words. Lines starting with # are ignored.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            TextEditor(text: $content)
+                .font(.system(.body, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12)))
+
+            HStack {
+                Text("Applied to every dictation, before AI cleanup.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                Spacer()
+                Button("Save") { save() }
+                    .keyboardShortcut("s")
+                    .disabled(content == savedContent)
+            }
+        }
+        .padding(16)
+        .onAppear { load() }
+        .onDisappear { save() }
+    }
+
+    private func load() {
+        TextCleaner.ensureDictionaryExists()
+        content = (try? String(contentsOf: TextCleaner.dictionaryURL, encoding: .utf8)) ?? ""
+        savedContent = content
+    }
+
+    private func save() {
+        guard content != savedContent else { return }
+        try? content.write(to: TextCleaner.dictionaryURL, atomically: true, encoding: .utf8)
+        savedContent = content
+    }
+}
+
+// MARK: - Window
+
 final class SettingsWindowController {
     private var window: NSWindow?
 
-    func show(onHotkeyChange: @escaping (HotkeyConfig) -> Void) {
+    func show(appState: AppState,
+              modelManager: ModelManager,
+              onHotkeyChange: @escaping (HotkeyConfig) -> Void,
+              onSelectModel: @escaping (String) -> Void) {
         if window == nil {
-            let view = SettingsView(onHotkeyChange: onHotkeyChange)
+            let view = SettingsView(appState: appState,
+                                    modelManager: modelManager,
+                                    onHotkeyChange: onHotkeyChange,
+                                    onSelectModel: onSelectModel)
             let window = NSWindow(
                 contentRect: .zero,
                 styleMask: [.titled, .closable],

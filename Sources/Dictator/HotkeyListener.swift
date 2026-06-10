@@ -5,6 +5,8 @@ import AppKit
 final class HotkeyListener {
     var onDown: (() -> Void)?
     var onUp: (() -> Void)?
+    /// Fired on Esc key-down; the delegate ignores it unless a recording is active.
+    var onEscape: (() -> Void)?
     var config: HotkeyConfig = Settings.hotkey
 
     private var tap: CFMachPort?
@@ -60,7 +62,12 @@ final class HotkeyListener {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
-        guard event.getIntegerValueField(.keyboardEventKeycode) == config.keyCode else { return }
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        if keyCode == 53, type == .keyDown { // esc
+            DispatchQueue.main.async { [self] in onEscape?() }
+            return
+        }
+        guard keyCode == config.keyCode else { return }
 
         let pressed: Bool
         if config.isModifier {

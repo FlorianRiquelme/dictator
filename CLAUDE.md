@@ -13,25 +13,29 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 | File | Responsibility |
 |---|---|
 | `main.swift` | NSApplication bootstrap, `.accessory` activation policy |
-| `AppDelegate.swift` | All wiring: status item + menu, dictation state machine (idle → recording → processing), tap/hold/double-tap logic |
-| `HotkeyListener.swift` | Global listen-only CGEvent tap; modifier keys via flagsChanged, regular keys via keyDown/keyUp (autorepeat filtered) |
-| `Settings.swift` | UserDefaults-backed settings; `HotkeyConfig` (recorded key: keyCode + isModifier + label) |
-| `SettingsWindow.swift` | SwiftUI settings: press-to-record shortcut field, live permission status rows |
+| `AppDelegate.swift` | All wiring: status item + menu, dictation state machine (idle → recording → processing), tap/hold/double-tap logic, sound feedback |
+| `AppState.swift` | ObservableObject with the model lifecycle phase, shared by menu/settings/onboarding |
+| `HotkeyListener.swift` | Global listen-only CGEvent tap; modifier keys via flagsChanged, regular keys via keyDown/keyUp (autorepeat filtered); also fires `onEscape` |
+| `Settings.swift` | UserDefaults-backed settings; `HotkeyConfig` (recorded key: keyCode + isModifier + label); onboarding flag; all-time stats counters |
+| `SettingsWindow.swift` | SwiftUI settings, 3 tabs: General (shortcut, language, AI cleanup, sounds, login item, permissions), Models (download/select/delete with progress), Dictionary (in-app editor) |
+| `Onboarding.swift` | First-run 3-step flow (permissions → model download → try-it field); gated by `Settings.onboardingDone` |
 | `AudioRecorder.swift` | AVAudioEngine tap → AVAudioConverter → 16 kHz mono Float32 buffer; emits RMS levels |
 | `Transcriber.swift` | whisper.cpp C API wrapper on a serial queue; model load + transcribe |
 | `ModelManager.swift` | Model catalog (large-v3-turbo default) + URLSession download with progress |
 | `TextCleaner.swift` | Personal dictionary (`spoken = Written` lines) + conservative filler regex |
 | `AICleanup.swift` | FoundationModels (on-device) polish pass; falls back to input on any failure |
 | `Paster.swift` | Pasteboard swap + synthesized ⌘V + clipboard restore after 0.8 s |
-| `Indicator.swift` | Floating click-through NSPanel pill: "Listening…" / "Recording — tap X to stop" / "Transcribing…" |
-| `History.swift` | Last 50 dictations, JSON-persisted, shown in menu |
+| `Indicator.swift` | Floating click-through NSPanel pill: live waveform while recording, lock state, transient success flash (pasted snippet) and failure hints — never disappears silently |
+| `History.swift` | Last 50 dictations (final + raw text + duration), JSON-persisted; all-time stats (words, WPM, time saved) |
+| `HistoryWindow.swift` | History window: stats header, search, raw-vs-cleaned comparison, copy |
 
 ## Dictation state machine (AppDelegate)
 
 - Hold ≥ 0.35 s → push-to-talk, release stops & processes.
-- Tap < 0.35 s → mic stays open 0.4 s waiting for a second tap; none → discard.
+- Tap < 0.35 s → mic stays open 0.4 s waiting for a second tap; none → discard (pill flashes a "hold to dictate" hint).
 - Second tap within 0.4 s → **locked hands-free mode**; next tap (key down) stops & processes. Audio from the first tap onward is kept.
-- Recordings under 0.5 s of audio are discarded.
+- Esc during recording → cancel (listen-only tap can't swallow the key, so the frontmost app also receives Esc).
+- Recordings under 0.5 s of audio are discarded with a "too short" flash; empty transcriptions flash "didn't catch that".
 
 ## Signing & TCC — the big gotcha
 
@@ -47,6 +51,8 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 - Filler regex deliberately excludes "um" and "er" (real German/English words). AI cleanup handles those contextually.
 - FoundationModels needs Apple Intelligence enabled; `AICleanup.isAvailable` guards it and the menu shows why when unavailable.
 - Whisper/ggml logs are silenced via `whisper_log_set`/`ggml_log_set` (`Transcriber.silenceLogs()`).
+- ggml's Metal backend SIGABRTs in an exit-time static destructor (`ggml_metal_rsets_free`) once a model was loaded — any normal `exit()` (menu Quit) crashed. `applicationShouldTerminate` calls `_exit(0)` to skip atexit teardown; all persistent state is written at mutation time.
+- AppKit's layout-loop guard ("more Update Constraints in Window passes than there are views") crashed the resizable history window. Three feeders, all to avoid in SwiftUI-in-NSWindow code here: NSHostingView driving window size via constraints (set `hostingView.sizingOptions = []` + `contentMinSize` for resizable windows), views inserted/removed on hover inside List rows (toggle `.opacity` instead), and auto-updating `Text(date, format: .relative)` in rows.
 - App data: `~/Library/Application Support/Dictator/` (models ~1.6 GB, `dictionary.txt`, `history.json`).
 
 ## Verify a change
@@ -60,5 +66,4 @@ Then: menu bar shows mic icon → menu says "Ready" (model load takes a few seco
 ## Not done yet / ideas floated
 
 - No app icon (status item only).
-- History menu copies to clipboard; no search/UI.
 - Possible knobs: Q5 model for faster load, context-aware tone (Wispr feature), streaming transcription.

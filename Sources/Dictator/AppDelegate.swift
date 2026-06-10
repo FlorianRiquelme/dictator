@@ -1,20 +1,11 @@
 import AppKit
 import AVFoundation
-import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private enum State {
         case idle
         case recording
         case processing
-    }
-
-    private enum ModelState {
-        case missing
-        case downloading(Double)
-        case loading
-        case ready
-        case failed
     }
 
     private var statusItem: NSStatusItem!
@@ -24,10 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let modelManager = ModelManager()
     private let indicator = Indicator()
     private let history = History()
+    private let appState = AppState()
     private let settingsWindow = SettingsWindowController()
+    private let historyWindow = HistoryWindowController()
+    private let onboardingWindow = OnboardingWindowController()
 
     private var state: State = .idle
-    private var modelState: ModelState = .missing
 
     // Tap detection for Wispr-style hands-free mode:
     // hold = push-to-talk; double-tap = lock recording until the next tap.
@@ -37,6 +30,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingDiscard: DispatchWorkItem?
     private let tapMaxDuration: TimeInterval = 0.35
     private let doubleTapWindow: TimeInterval = 0.4
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // ggml's Metal backend SIGABRTs in an exit-time static destructor
+        // (ggml_metal_rsets_free via __cxa_finalize) once a model was loaded.
+        // Skip atexit teardown entirely; the OS reclaims everything anyway.
+        // All persistent state (settings, history, dictionary) is written
+        // synchronously at mutation time, so nothing is lost.
+        _exit(0)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Transcriber.silenceLogs()
@@ -51,9 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hotkeyListener.onDown = { [weak self] in self?.hotkeyDown() }
         hotkeyListener.onUp = { [weak self] in self?.hotkeyUp() }
+        hotkeyListener.onEscape = { [weak self] in self?.escapePressed() }
 
         modelManager.onProgress = { [weak self] progress in
-            self?.modelState = .downloading(progress)
+            self?.appState.modelPhase = .downloading(progress)
             self?.rebuildMenu()
         }
         modelManager.onFinished = { [weak self] url in
@@ -61,12 +64,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let url {
                 self.loadModel(at: url)
             } else {
-                self.modelState = .failed
+                self.appState.modelPhase = .failed
                 self.rebuildMenu()
             }
         }
 
-        requestPermissions()
+        if Settings.onboardingDone {
+            requestPermissions()
+        } else {
+            // First run: the onboarding walks through permissions instead of
+            // firing both system prompts blindly at launch.
+            onboardingWindow.show(appState: appState) {
+                Settings.onboardingDone = true
+            }
+        }
         startHotkeyListener()
         prepareModel()
     }
@@ -93,17 +104,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if modelManager.isDownloaded(model) {
             loadModel(at: modelManager.localURL(for: model))
         } else {
-            modelState = .downloading(0)
+            appState.modelPhase = .downloading(0)
             rebuildMenu()
             modelManager.download(model)
         }
     }
 
     private func loadModel(at url: URL) {
-        modelState = .loading
+        appState.modelPhase = .loading
         rebuildMenu()
         transcriber.load(modelPath: url.path) { [weak self] success in
-            self?.modelState = success ? .ready : .failed
+            self?.appState.modelPhase = success ? .ready : .failed
             self?.rebuildMenu()
         }
     }
@@ -125,13 +136,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        guard state == .idle, case .ready = modelState else { return }
+        guard state == .idle, appState.modelPhase == .ready else { return }
         do {
             try recorder.start()
             state = .recording
             keyDownTime = Date()
             indicator.show(.recording)
             updateStatusIcon()
+            playSound("Pop", volume: 0.3)
         } catch {
             NSSound.beep()
         }
@@ -145,7 +157,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // A quick tap: keep the mic open briefly in case a second tap
             // arrives (double-tap = hands-free); otherwise discard.
             lastTapTime = Date()
-            let work = DispatchWorkItem { [weak self] in self?.cancelRecording() }
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.cancelRecording()
+                self.indicator.flashFailure("Hold \(self.hotkeyListener.config.label) to dictate")
+            }
             pendingDiscard = work
             DispatchQueue.main.asyncAfter(deadline: .now() + doubleTapWindow, execute: work)
         } else {
@@ -153,10 +169,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func escapePressed() {
+        guard state == .recording else { return }
+        pendingDiscard?.cancel()
+        cancelRecording()
+        indicator.flashFailure("Cancelled")
+    }
+
     private func cancelRecording() {
         guard state == .recording else { return }
         _ = recorder.stop()
         pendingDiscard = nil
+        isLocked = false
+        lastTapTime = nil
         state = .idle
         indicator.hide()
         updateStatusIcon()
@@ -169,45 +194,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pendingDiscard = nil
         isLocked = false
         lastTapTime = nil
+        playSound("Tink", volume: 0.15)
 
         // Ignore accidental taps shorter than half a second.
         guard samples.count > Int(AudioRecorder.sampleRate / 2) else {
             state = .idle
-            indicator.hide()
+            indicator.flashFailure("Too short — try again")
             updateStatusIcon()
             return
         }
 
+        let duration = Double(samples.count) / AudioRecorder.sampleRate
         state = .processing
         indicator.show(.processing)
         updateStatusIcon()
 
         transcriber.transcribe(samples: samples, language: Settings.language) { [weak self] text in
             guard let self else { return }
-            let cleaned = TextCleaner.clean(text ?? "")
+            let raw = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleaned = TextCleaner.clean(raw)
             guard !cleaned.isEmpty else {
-                self.finish(nil)
+                self.finish(nil, raw: nil, duration: duration)
                 return
             }
             if Settings.aiCleanup && AICleanup.isAvailable {
                 Task {
                     let polished = await AICleanup.clean(cleaned)
-                    await MainActor.run { self.finish(polished) }
+                    await MainActor.run { self.finish(polished, raw: raw, duration: duration) }
                 }
             } else {
-                self.finish(cleaned)
+                self.finish(cleaned, raw: raw, duration: duration)
             }
         }
     }
 
-    private func finish(_ text: String?) {
+    private func finish(_ text: String?, raw: String?, duration: TimeInterval) {
         state = .idle
-        indicator.hide()
         updateStatusIcon()
-        guard let text, !text.isEmpty else { return }
+        guard let text, !text.isEmpty else {
+            indicator.flashFailure("Didn't catch that")
+            return
+        }
         Paster.paste(text)
-        history.add(text)
+        history.add(text, raw: raw, duration: duration)
+        let snippet = text.count > 60 ? String(text.prefix(60)) + "…" : text
+        indicator.flashSuccess(snippet)
         rebuildMenu()
+    }
+
+    private func playSound(_ name: String, volume: Float) {
+        guard Settings.soundFeedback, let sound = NSSound(named: name) else { return }
+        sound.volume = volume
+        sound.play()
     }
 
     // MARK: - Status item & menu
@@ -239,7 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(.separator())
         }
 
-        if case .failed = modelState {
+        if case .failed = appState.modelPhase {
             let item = NSMenuItem(title: "⚠️ Model failed — retry download",
                                   action: #selector(retryModel), keyEquivalent: "")
             item.target = self
@@ -260,64 +298,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let recentItem = NSMenuItem(title: "Recent Dictations", action: nil, keyEquivalent: "")
             recentItem.submenu = recentMenu
             menu.addItem(recentItem)
-            menu.addItem(.separator())
         }
+
+        let historyItem = NSMenuItem(title: "History…", action: #selector(openHistory), keyEquivalent: "h")
+        historyItem.target = self
+        menu.addItem(historyItem)
 
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
-        // Language
-        let languageMenu = NSMenu()
-        for language in Language.allCases {
-            let item = NSMenuItem(title: language.label, action: #selector(selectLanguage(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = language.rawValue
-            item.state = Settings.language == language ? .on : .off
-            languageMenu.addItem(item)
-        }
-        let languageItem = NSMenuItem(title: "Language", action: nil, keyEquivalent: "")
-        languageItem.submenu = languageMenu
-        menu.addItem(languageItem)
-
-        // Model
-        let modelMenu = NSMenu()
-        for model in WhisperModel.all {
-            var title = model.label
-            if !modelManager.isDownloaded(model) {
-                title += "  (not downloaded)"
-            }
-            let item = NSMenuItem(title: title, action: #selector(selectModel(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = model.id
-            item.state = Settings.modelID == model.id ? .on : .off
-            modelMenu.addItem(item)
-        }
-        let modelItem = NSMenuItem(title: "Model", action: nil, keyEquivalent: "")
-        modelItem.submenu = modelMenu
-        menu.addItem(modelItem)
-
-        // AI cleanup
-        let aiItem = NSMenuItem(title: "AI Cleanup (on-device)", action: #selector(toggleAICleanup), keyEquivalent: "")
-        aiItem.target = self
-        if AICleanup.isAvailable {
-            aiItem.state = Settings.aiCleanup ? .on : .off
-        } else {
-            aiItem.action = nil
-            aiItem.title = "AI Cleanup (unavailable — enable Apple Intelligence)"
-        }
-        menu.addItem(aiItem)
-
-        let dictionaryItem = NSMenuItem(title: "Edit Dictionary…", action: #selector(openDictionary), keyEquivalent: "")
-        dictionaryItem.target = self
-        menu.addItem(dictionaryItem)
-
         menu.addItem(.separator())
-
-        let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
-        loginItem.target = self
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(loginItem)
 
         let quitItem = NSMenuItem(title: "Quit Dictator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quitItem)
@@ -326,7 +317,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func statusLine() -> String {
-        switch modelState {
+        switch appState.modelPhase {
         case .missing: return "Model not downloaded"
         case .downloading(let progress): return "Downloading model… \(Int(progress * 100))%"
         case .loading: return "Loading model…"
@@ -344,37 +335,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Actions
 
     @objc private func openSettings() {
-        settingsWindow.show { [weak self] config in
-            self?.hotkeyListener.config = config
-            self?.rebuildMenu()
-        }
+        settingsWindow.show(
+            appState: appState,
+            modelManager: modelManager,
+            onHotkeyChange: { [weak self] config in
+                self?.hotkeyListener.config = config
+                self?.rebuildMenu()
+            },
+            onSelectModel: { [weak self] id in
+                Settings.modelID = id
+                self?.prepareModel()
+            }
+        )
     }
 
-    @objc private func selectLanguage(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String,
-              let language = Language(rawValue: raw) else { return }
-        Settings.language = language
-        rebuildMenu()
-    }
-
-    @objc private func selectModel(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        Settings.modelID = id
-        prepareModel()
+    @objc private func openHistory() {
+        historyWindow.show(history: history)
     }
 
     @objc private func retryModel() {
         prepareModel()
-    }
-
-    @objc private func toggleAICleanup() {
-        Settings.aiCleanup.toggle()
-        rebuildMenu()
-    }
-
-    @objc private func openDictionary() {
-        TextCleaner.ensureDictionaryExists()
-        NSWorkspace.shared.open(TextCleaner.dictionaryURL)
     }
 
     @objc private func copyHistoryItem(_ sender: NSMenuItem) {
@@ -382,20 +362,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
-    }
-
-    @objc private func toggleLaunchAtLogin() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled {
-                try service.unregister()
-            } else {
-                try service.register()
-            }
-        } catch {
-            NSSound.beep()
-        }
-        rebuildMenu()
     }
 
     @objc private func openAccessibilitySettings() {

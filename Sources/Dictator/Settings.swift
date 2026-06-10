@@ -91,6 +91,32 @@ enum Settings {
         set { defaults.set(newValue, forKey: "aiCleanup") }
     }
 
+    static var soundFeedback: Bool {
+        get { defaults.object(forKey: "soundFeedback") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "soundFeedback") }
+    }
+
+    static var onboardingDone: Bool {
+        get { defaults.bool(forKey: "onboardingDone") }
+        set { defaults.set(newValue, forKey: "onboardingDone") }
+    }
+
+    // All-time dictation stats (history itself only keeps the last 50 items).
+    static var statsTotalWords: Int {
+        get { defaults.integer(forKey: "statsTotalWords") }
+        set { defaults.set(newValue, forKey: "statsTotalWords") }
+    }
+
+    static var statsTotalSeconds: Double {
+        get { defaults.double(forKey: "statsTotalSeconds") }
+        set { defaults.set(newValue, forKey: "statsTotalSeconds") }
+    }
+
+    static var statsTotalCount: Int {
+        get { defaults.integer(forKey: "statsTotalCount") }
+        set { defaults.set(newValue, forKey: "statsTotalCount") }
+    }
+
     static var supportDirectory: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Dictator", isDirectory: true)
