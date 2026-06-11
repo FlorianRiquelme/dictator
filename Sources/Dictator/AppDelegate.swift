@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appState = AppState()
     private let settingsWindow = SettingsWindowController()
     private let historyWindow = HistoryWindowController()
+    private let nationWindow = StateOfTheNationWindowController()
     private let onboardingWindow = OnboardingWindowController()
 
     private var state: State = .idle
@@ -335,6 +336,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         historyItem.target = self
         menu.addItem(historyItem)
 
+        // Needs the on-device model; greyed out when Apple Intelligence is off.
+        let nationItem = NSMenuItem(title: "State of the Nation…", action: #selector(openStateOfTheNation), keyEquivalent: "")
+        nationItem.target = AICleanup.isAvailable ? self : nil
+        menu.addItem(nationItem)
+
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -382,6 +388,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openHistory() {
         historyWindow.show(history: history)
+    }
+
+    @objc private func openStateOfTheNation() {
+        nationWindow.show(history: history)
     }
 
     @objc private func retryModel() {

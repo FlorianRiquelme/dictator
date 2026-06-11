@@ -154,6 +154,15 @@ enum Settings {
         set { defaults.set(newValue, forKey: "statsTotalCount") }
     }
 
+    /// First day of the regime ("Day N" in the State of the Nation address).
+    /// Set on first access, so existing installs start counting from now.
+    static var regimeFounded: Date {
+        if let date = defaults.object(forKey: "regimeFounded") as? Date { return date }
+        let now = Date()
+        defaults.set(now, forKey: "regimeFounded")
+        return now
+    }
+
     static var supportDirectory: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Dictator", isDirectory: true)
