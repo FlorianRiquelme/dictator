@@ -4,7 +4,9 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 
 ## Quick orientation
 
+- Installing Dictator for a new user (not developing on it)? Follow `COUP.md` — the agent-facing install runbook.
 - Swift Package (no Xcode project). `swift build` compiles; `./scripts/build-app.sh` produces `build/Dictator.app` (required for TCC permissions — the raw binary won't get mic/accessibility grants).
+- `./scripts/make-dmg.sh` packages a shippable `build/dist/Dictator-<version>.dmg` (app + Applications symlink + install README). Unnotarized by design (no dev account); recipients use Privacy & Security → "Open Anyway" once — the in-DMG README covers it.
 - whisper.cpp comes in as a **binary XCFramework** SPM target pinned to a release URL + checksum in `Package.swift` (`import whisper` gives the C API). No C compilation here.
 - Targets macOS 26 only (uses FoundationModels). Machine: M4 Pro, 24 GB.
 
@@ -42,7 +44,7 @@ Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar a
 ## Signing & TCC — the big gotcha
 
 - macOS ties Accessibility/Microphone grants to the code signature. Ad-hoc signing broke grants on every rebuild; the stale Privacy-settings toggle then does nothing (toggling can't fix it).
-- Fix in place: builds are signed with a self-signed **"Dictator Dev"** cert in the login keychain (created via openssl → legacy p12 → `security import` → `security add-trusted-cert -p codeSign`). `scripts/build-app.sh` uses it automatically, ad-hoc fallback if missing. Grants now survive rebuilds.
+- Fix in place: builds are signed with a self-signed **"Dictator Dev"** cert in the login keychain, created by `scripts/forge-seal.sh` (openssl → p12 with `-legacy` fallback for LibreSSL → `security import` → `security add-trusted-cert -p codeSign`). `scripts/build-app.sh` uses it automatically, ad-hoc fallback if missing. Grants now survive rebuilds. Each user forges their own — the key never leaves the machine.
 - If permissions ever get stuck anyway: `tccutil reset Accessibility dev.florian.Dictator` (same for `Microphone`), relaunch, re-grant. Remove zombie entries in System Settings with the − button.
 - OpenSSL 3 p12 needs `-legacy` (or SHA1-3DES) or `security import` fails with "MAC verification failed".
 
