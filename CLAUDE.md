@@ -73,3 +73,4 @@ Then: menu bar shows mic icon → menu says "Ready" (model load takes a few seco
 
 - No app icon (status item only).
 - Possible knobs: Q5 model for faster load, context-aware tone (Wispr feature), streaming transcription.
+- German quality: beam search + pinned language are done; remaining levers (German-finetuned turbo ggml, full large-v3, German initial prompt, SpeechAnalyzer engine prototype) in `docs/german-transcription.md`.

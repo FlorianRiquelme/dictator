@@ -41,7 +41,9 @@ final class Transcriber {
                 DispatchQueue.main.async { completion(nil) }
                 return
             }
-            var params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
+            // Beam search (size 5, the whisper-cli default) over greedy: clearly
+            // better quality on non-English audio for ~1.5-2x decode time.
+            var params = whisper_full_default_params(WHISPER_SAMPLING_BEAM_SEARCH)
             params.print_realtime = false
             params.print_progress = false
             params.print_timestamps = false
