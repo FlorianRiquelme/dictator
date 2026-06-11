@@ -2,6 +2,12 @@
 
 Local-first dictation app for macOS (a self-hosted Wispr Flow clone). Menu bar app: hold a hotkey anywhere → speak → whisper.cpp transcribes locally → Apple's on-device LLM polishes → result is pasted at the cursor. No network after the one-time model download.
 
+## Design context
+
+Register: **product** (design serves the task). The personality is a fictional one-party state where **the user is the Dictator** and the app is the grovelling apparatus — flattery flows to the user. Aesthetic is **Soviet Constructivist agitprop**: oxblood red carries identity, ink-on-bone-paper carries text, one stroke of imperial gold marks ceremony. Themed chrome over standard layouts; the bit never costs a click, a paste, or legibility (function holds the veto). Cartoon tyranny only — never real regimes/flags/insignia.
+
+Tokens and reusable views live in `Sources/Dictator/Theme.swift` (`Palette`, `Spacing`, the `.banner`/`.decree`/`.ledger` fonts, `BannerHeader`, `SectionSeal`, `StampText`, `DecreeButtonStyle`). Full strategic + visual contract: `PRODUCT.md` and `DESIGN.md` at the repo root — read them before touching UI. Note: live-recording tint was migrated off `matrixGreen` to oxblood/gold (state is also carried by icon + label, never color alone).
+
 ## Quick orientation
 
 - Installing Dictator for a new user (not developing on it)? Follow `COUP.md` — the agent-facing install runbook.

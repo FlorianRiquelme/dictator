@@ -37,20 +37,29 @@ struct HistoryView: View {
 
             if filtered.isEmpty {
                 Spacer()
-                VStack(spacing: 6) {
-                    Image(systemName: "waveform")
-                        .font(.system(size: 28))
-                        .foregroundStyle(.tertiary)
-                    Text(query.isEmpty ? "No decrees issued yet" : "No record of that. It never happened.")
-                        .foregroundStyle(.secondary)
+                VStack(spacing: 14) {
+                    if query.isEmpty {
+                        StampText(text: "No decrees on record")
+                        Text("Hold your shortcut anywhere and address the nation.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 24))
+                            .foregroundStyle(.tertiary)
+                        Text("No record of that. It never happened.")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
             } else {
                 List(filtered) { item in
                     HistoryRow(item: item)
                         .listRowSeparator(.visible)
+                        .listRowBackground(Color.clear)
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
             }
 
             Divider()
@@ -61,11 +70,14 @@ struct HistoryView: View {
             }
             .padding(10)
         }
+        .background(Palette.surface)
+        .tint(Palette.oxblood)
     }
 
     private var statsHeader: some View {
         let stats = history.stats()
         return VStack(spacing: 10) {
+            SectionSeal(text: "State of the Union")
             HStack(spacing: 0) {
                 statTile(value: "\(stats.wordsToday)", label: "Decreed today")
                 statTile(value: "\(stats.wordsTotal)", label: "Decreed all-time")
@@ -95,8 +107,9 @@ struct HistoryView: View {
     private func statTile(value: String, label: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .font(.system(size: 20, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
+                .foregroundStyle(Palette.oxblood)
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)

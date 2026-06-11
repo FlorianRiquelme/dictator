@@ -23,27 +23,29 @@ struct OnboardingView: View {
             HStack {
                 ForEach(0..<3) { i in
                     Circle()
-                        .fill(i == step ? Color.accentColor : Color.primary.opacity(0.15))
+                        .fill(i == step ? Palette.oxblood : Palette.ink.opacity(0.15))
                         .frame(width: 7, height: 7)
                 }
                 Spacer()
                 switch step {
                 case 0:
                     Button("Seize Power") { step = 1 }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.decree)
                         .disabled(!(axGranted && micGranted))
                 case 1:
                     Button("Onward") { step = 2 }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.decree)
                         .disabled(appState.modelPhase != .ready)
                 default:
                     Button("Begin Your Reign") { onFinished() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.decree)
                 }
             }
             .padding(16)
         }
         .frame(width: 480, height: 440)
+        .background(Palette.surface)
+        .tint(Palette.oxblood)
         .onReceive(refresh) { _ in
             axGranted = AXIsProcessTrusted()
             micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
@@ -93,7 +95,7 @@ struct OnboardingView: View {
         HStack {
             Image(systemName: granted ? "checkmark.circle.fill" : "circle.dashed")
                 .font(.system(size: 18))
-                .foregroundStyle(granted ? .green : .secondary)
+                .foregroundStyle(granted ? Palette.gold : .secondary)
             VStack(alignment: .leading) {
                 Text(name)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -133,10 +135,10 @@ struct OnboardingView: View {
                     }
                 case .ready:
                     Label("The scribe awaits your orders", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Palette.gold)
                 case .failed:
                     Label("The recruit deserted — check your connection. You can retry from the menu bar.", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Palette.oxbloodBright)
                 }
             }
             .padding(14)
@@ -180,8 +182,8 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 30, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-            Text(title).font(.title2.bold())
+                .foregroundStyle(Palette.oxblood)
+            Text(title).bannerText()
             Text(subtitle).foregroundStyle(.secondary)
         }
     }

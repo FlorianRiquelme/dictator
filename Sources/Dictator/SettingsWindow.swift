@@ -19,6 +19,7 @@ struct SettingsView: View {
                 .tabItem { Label("Censorship", systemImage: "character.book.closed") }
         }
         .frame(width: 520, height: 460)
+        .tint(Palette.oxblood)
     }
 }
 
@@ -42,7 +43,7 @@ private struct GeneralTab: View {
 
     var body: some View {
         Form {
-            Section("Chain of Command (shortcut)") {
+            Section(header: BannerHeader(title: "Chain of Command (shortcut)")) {
                 HStack {
                     Text(recorderText)
                         .font(.system(.body, design: .monospaced))
@@ -51,11 +52,11 @@ private struct GeneralTab: View {
                         .frame(minWidth: 110)
                         .background(
                             RoundedRectangle(cornerRadius: 6)
-                                .fill(isRecording ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.06))
+                                .fill(isRecording ? Palette.oxblood.opacity(0.15) : Color.primary.opacity(0.06))
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(isRecording ? Color.accentColor : Color.primary.opacity(0.15))
+                                .strokeBorder(isRecording ? Palette.oxblood : Color.primary.opacity(0.15))
                         )
                     Button(isRecording ? "Cancel" : "Reassign…") {
                         isRecording ? stopRecording() : startRecording()
@@ -68,7 +69,7 @@ private struct GeneralTab: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Affairs of State") {
+            Section(header: BannerHeader(title: "Affairs of State")) {
                 Picker("Official state language", selection: $language) {
                     ForEach(Language.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
@@ -102,7 +103,7 @@ private struct GeneralTab: View {
                     }
             }
 
-            Section("Instruments of Power") {
+            Section(header: BannerHeader(title: "Instruments of Power")) {
                 PermissionRow(
                     name: "Accessibility",
                     granted: axGranted,
@@ -222,7 +223,7 @@ struct PermissionRow: View {
     var body: some View {
         HStack {
             Image(systemName: granted ? "checkmark.circle.fill" : "xmark.circle.fill")
-                .foregroundStyle(granted ? .green : .red)
+                .foregroundStyle(granted ? Palette.gold : Palette.oxbloodBright)
             VStack(alignment: .leading) {
                 Text(name)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -249,7 +250,7 @@ private struct ModelsTab: View {
 
     var body: some View {
         Form {
-            Section("Court Scribes (Whisper models)") {
+            Section(header: BannerHeader(title: "Court Scribes (Whisper models)")) {
                 ForEach(WhisperModel.all, id: \.id) { model in
                     modelRow(model)
                 }
@@ -281,7 +282,7 @@ private struct ModelsTab: View {
             Spacer()
             if isActive {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Palette.gold)
             } else {
                 Button(downloaded ? "Appoint" : "Recruit & Appoint") {
                     selectedID = model.id
@@ -316,9 +317,9 @@ private struct ModelsTab: View {
         case .loading:
             Text("Reporting for duty…").font(.caption).foregroundStyle(.secondary)
         case .ready:
-            Text("In service").font(.caption).foregroundStyle(.green)
+            Text("In service").font(.caption).foregroundStyle(Palette.gold)
         case .failed:
-            Text("Defected (failed to load)").font(.caption).foregroundStyle(.red)
+            Text("Defected (failed to load)").font(.caption).foregroundStyle(Palette.oxbloodBright)
         }
     }
 }
