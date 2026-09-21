@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ideation: Coding Agents × Dictator History</title>
+<link rel="stylesheet" href="https://fonts.bunny.net/css?family=spectral:400,600,700|inter:400,500,600&display=swap">
+<style>
+  :root {
+    --bg: #14110d;
+    --panel: #1d1913;
+    --panel-2: #251f17;
+    --ink: #ece3d2;
+    --muted: #a99c83;
+    --gold: #d8b25a;
+    --gold-soft: #3a2f17;
+    --gold-text: #e7c674;
+    --crimson: #b5483f;
+    --crimson-soft: #3a201d;
+    --crimson-text: #e08b82;
+    --steel: #6f86a3;
+    --steel-soft: #1f2730;
+    --steel-text: #9fb8d6;
+    --rule: #34291a;
+    --body-stack: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --display-stack: "Spectral", Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body-stack);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .page { max-width: 900px; margin-inline: auto; padding: 56px 28px 96px; }
+  .prose { max-width: 72ch; }
+  a { color: var(--gold-text); text-underline-offset: 2px; }
+  a:hover { color: var(--gold); }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.86em; background: var(--panel-2); padding: 0.1em 0.4em; border-radius: 4px; color: #d8cdb6; }
+  h1, h2, h3 { font-family: var(--display-stack); line-height: 1.2; }
+
+  .eyebrow { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); font-weight: 600; margin: 0 0 10px; }
+  .masthead { border-bottom: 2px solid var(--gold-soft); padding-bottom: 26px; margin-bottom: 36px; }
+  .masthead h1 { font-size: 38px; font-weight: 700; margin: 0 0 14px; letter-spacing: -0.01em; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .meta-chip { font-size: 12.5px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); }
+  .meta-chip strong { color: var(--ink); font-weight: 600; }
+
+  section { margin-top: 48px; }
+  h2.section-title { font-size: 26px; font-weight: 600; margin: 0 0 6px; }
+  .section-sub { color: var(--muted); margin-top: 0; font-size: 14.5px; }
+
+  .ground { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 22px 26px; }
+  .ground h3 { font-size: 15px; margin: 18px 0 6px; color: var(--gold-text); font-family: var(--body-stack); font-weight: 600; letter-spacing: 0.02em; }
+  .ground h3:first-child { margin-top: 0; }
+  .ground p, .ground ul { margin: 6px 0; font-size: 14.5px; color: var(--ink); }
+  .ground ul { padding-left: 20px; }
+  .ground li { margin: 3px 0; }
+
+  .axes { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .axes li { background: var(--panel); border: 1px solid var(--rule); border-left: 3px solid var(--gold); border-radius: 8px; padding: 12px 16px; font-size: 14.5px; }
+  .axes .ax-key { font-family: var(--display-stack); font-weight: 700; color: var(--gold-text); margin-right: 8px; }
+
+  .jump { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 20px; margin-bottom: 28px; }
+  .jump-title { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .jump ol { margin: 0; padding-left: 22px; }
+  .jump li { margin: 4px 0; font-size: 14.5px; }
+  .jump a { text-decoration: none; }
+  .jump a:hover { text-decoration: underline; }
+
+  article.idea { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 26px 28px; margin-bottom: 22px; }
+  article.idea .idea-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .rank-chip { font-family: var(--display-stack); font-weight: 700; font-size: 18px; color: var(--bg); background: var(--gold); width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  article.idea h3 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; min-width: 60%; }
+  .pills { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 18px; }
+  .pill { font-size: 12px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--rule); font-weight: 500; }
+  .pill-axis { background: var(--gold-soft); color: var(--gold-text); border-color: transparent; }
+  .pill-conf-high { background: var(--steel-soft); color: var(--steel-text); border-color: transparent; }
+  .pill-conf-med { background: var(--panel-2); color: var(--muted); }
+  .pill-cx { background: var(--panel-2); color: var(--muted); }
+  .field { margin: 14px 0; }
+  .field .label { display: block; font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .field p { margin: 0; font-size: 15px; }
+  .basis { border-left: 3px solid var(--steel); background: var(--steel-soft); border-radius: 0 8px 8px 0; padding: 10px 14px; }
+  .basis .tag { font-family: ui-monospace, monospace; font-size: 12px; color: var(--steel-text); font-weight: 600; }
+  .downside { border-left: 3px solid var(--crimson); background: var(--crimson-soft); border-radius: 0 8px 8px 0; padding: 10px 14px; }
+  .downside .label { color: var(--crimson-text); }
+
+  figure { margin: 22px 0 6px; }
+  figure svg { width: 100%; height: auto; display: block; background: var(--panel-2); border: 1px solid var(--rule); border-radius: 10px; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 8px; font-style: italic; }
+
+  table.reject { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.reject th, table.reject td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  table.reject th { color: var(--gold-text); font-weight: 600; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+  table.reject td:first-child { color: var(--muted); white-space: nowrap; }
+  table.reject td:nth-child(2) { font-weight: 500; }
+
+  .composition-signal { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <p class="eyebrow">Ministry of Dictation · Ideation Dossier</p>
+    <h1>Coding Agents × Dictator's History</h1>
+    <p class="prose section-sub">How Claude Code, Codex, and other agents could put Dictator's locally-stored dictation history, stats, and dictionary to work — without surrendering the regime's local-first sovereignty.</p>
+    <div class="meta-row">
+      <span class="meta-chip"><strong>Date</strong> &nbsp;<time datetime="2026-06-11">2026-06-11</time></span>
+      <span class="meta-chip"><strong>Topic</strong> &nbsp;dictator-history-agents</span>
+      <span class="meta-chip"><strong>Focus</strong> &nbsp;incorporate agents to use the history</span>
+      <span class="meta-chip"><strong>Mode</strong> &nbsp;repo-grounded</span>
+    </div>
+  </header>
+
+  <section id="grounding">
+    <h2 class="section-title">Codebase Context</h2>
+    <p class="prose section-sub">What the history actually is today, and where the leverage sits.</p>
+    <div class="ground prose">
+      <h3>What history stores</h3>
+      <p><code>history.json</code> in <code>~/Library/Application Support/Dictator/</code> — a JSON array (newest first), <strong>capped at 50 items</strong>. Each <code>History.Item</code>: <code>text</code> (final, cleaned), <code>date</code>, <code>raw</code> (original whisper output, <code>nil</code> when cleanup changed nothing), <code>duration</code> (audio seconds). All-time counters live in <code>UserDefaults</code>: <code>statsTotalWords</code>, <code>statsTotalSeconds</code>, <code>statsTotalCount</code> (derived: WPM, secondsSaved vs 40 WPM typing).</p>
+      <h3>The dictionary</h3>
+      <p><code>dictionary.txt</code> is plaintext <code>spoken = written</code> lines. It is fed to whisper as <code>initial_prompt</code> <em>and</em> applied as post-transcription replacements (<code>TextCleaner.vocabularyPrompt()</code>). It is already a clean, machine-readable glossary.</p>
+      <h3>Pain points / gaps</h3>
+      <ul>
+        <li><strong>No export, no IPC, no file watcher.</strong> An agent today would have to blind-read the JSON by path.</li>
+        <li><strong>The 50-item cap throws the long-term corpus away</strong> — every compounding use case is capped at zero before it starts.</li>
+        <li>The <code>raw</code>↔<code>text</code> delta — a free, labeled record of every correction the system made — is never mined.</li>
+      </ul>
+      <h3>Leverage points</h3>
+      <p>An on-device LLM is <em>already</em> wired in (<code>AICleanup.swift</code> polishes, and voice-edits selected text). The data is all JSON/plaintext. The "State of the Nation" propaganda generator already reads stats. The dictator/regime theme (Martial Law, Censorship, Scribes) gives a strong, distinctive frame for any agent-facing surface.</p>
+      <h3>External context</h3>
+      <p>Agents ingest local data through <a href="https://modelcontextprotocol.io/">MCP servers</a> (local JSON exposed as resources/tools), <a href="https://code.claude.com/docs/en/memory">CLAUDE.md / AGENTS.md memory files</a>, <a href="https://code.claude.com/docs/en/skills">skills</a>, and slash commands. Style replication needs only <a href="https://arxiv.org/abs/2509.14543">2–5 in-context writing samples</a>. Comparable products: <a href="https://wisprflow.ai/">Wispr Flow</a> (context-aware tone), <a href="https://www.granola.ai/">Granola</a> (RAG + personal API over meeting notes).</p>
+    </div>
+  </section>
+
+  <section id="axes">
+    <h2 class="section-title">Topic Axes</h2>
+    <p class="prose section-sub">The surface decomposed — what aspects of the subject the ideas span.</p>
+    <ul class="axes prose">
+      <li><span class="ax-key">A</span><strong>Access plumbing</strong> — how an agent actually reaches the data (MCP, export, file watch, hooks).</li>
+      <li><span class="ax-key">B</span><strong>Transcription quality loop</strong> — mining <code>raw</code>↔<code>final</code> pairs to tune the dictionary/vocabulary.</li>
+      <li><span class="ax-key">C</span><strong>Voice / style replication</strong> — the corpus as exemplars so agents write in <em>your</em> voice.</li>
+      <li><span class="ax-key">D</span><strong>Insights &amp; propaganda layer</strong> — stats/temporal data → intelligence and the regime flourish.</li>
+      <li><span class="ax-key">E</span><strong>Dictation as command channel</strong> — the reverse arrow: voice → agent actions, history as an intent log.</li>
+    </ul>
+  </section>
+
+  <section id="ideas">
+    <h2 class="section-title">Ranked Ideas</h2>
+    <p class="prose section-sub">Seven survivors from ~32 candidates across four ideation frames. All five axes covered.</p>
+
+    <nav class="jump">
+      <p class="jump-title">Jump to</p>
+      <ol>
+        <li><a href="#i1">Self-tuning dictionary from <code>raw</code>↔<code>final</code> mining</a> · B</li>
+        <li><a href="#i2">dictator-mcp — one local MCP server</a> · A</li>
+        <li><a href="#i3">Write-like-me voice profile (VOICE.md)</a> · C</li>
+        <li><a href="#i4">Append-only corpus ledger</a> · A</li>
+        <li><a href="#i5">Speak-to-agent: lock-mode is the agent turn</a> · E</li>
+        <li><a href="#i6">Agent symbol-table: agent teaches the dictionary</a> · B</li>
+        <li><a href="#i7">Agent-readable session briefing</a> · D</li>
+      </ol>
+    </nav>
+
+    <!-- IDEA 1 -->
+    <article class="idea" id="i1">
+      <div class="idea-head"><span class="rank-chip">1</span><h3>Self-tuning dictionary from <code>raw</code>↔<code>final</code> mining</h3></div>
+      <div class="pills">
+        <span class="pill pill-axis">Axis B · Quality loop</span>
+        <span class="pill pill-conf-high">Confidence 85%</span>
+        <span class="pill pill-cx">Complexity: Medium</span>
+        <span class="pill pill-cx">Top pick</span>
+      </div>
+      <div class="field prose"><span class="label">Description</span><p>Every history item with a non-<code>nil</code> <code>raw</code> is a labeled correction pair: what whisper heard vs. what the user kept. An agent (via a slash command, or a nightly local pass) mines recurring mishearings across the corpus — "you said <em>Kubernetes</em> 6 times, whisper heard <em>cooper netties</em> 4 of them" — and proposes new <code>spoken = written</code> lines for <code>dictionary.txt</code>. Because the dictionary feeds both whisper's <code>initial_prompt</code> and post-transcription replacement, each accepted entry makes future transcription of that term better. The corpus trains its own preprocessor.</p></div>
+      <figure>
+        <svg viewBox="0 0 760 220" role="img" aria-label="Flywheel: more dictation produces raw-final pairs, the agent mines them into dictionary entries, which improve whisper, which reduces corrections.">
+          <defs>
+            <marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#d8b25a"/></marker>
+          </defs>
+          <g font-family="Inter, sans-serif" font-size="13" fill="#ece3d2" text-anchor="middle">
+            <rect x="40" y="84" width="150" height="52" rx="9" fill="#251f17" stroke="#34291a"/>
+            <text x="115" y="106">More dictation</text>
+            <text x="115" y="123" font-size="11" fill="#a99c83">raw + final stored</text>
+
+            <rect x="300" y="20" width="160" height="52" rx="9" fill="#251f17" stroke="#34291a"/>
+            <text x="380" y="42">Agent mines diffs</text>
+            <text x="380" y="59" font-size="11" fill="#a99c83">recurring mishearings</text>
+
+            <rect x="570" y="84" width="150" height="52" rx="9" fill="#3a2f17" stroke="#d8b25a"/>
+            <text x="645" y="106" fill="#e7c674">dictionary.txt</text>
+            <text x="645" y="123" font-size="11" fill="#a99c83">spoken = written</text>
+
+            <rect x="300" y="148" width="160" height="52" rx="9" fill="#1f2730" stroke="#6f86a3"/>
+            <text x="380" y="170" fill="#9fb8d6">whisper improves</text>
+            <text x="380" y="187" font-size="11" fill="#a99c83">fewer corrections</text>
+
+            <path d="M165,92 C230,55 250,46 296,46" fill="none" stroke="#d8b25a" stroke-width="1.6" marker-end="url(#ah)"/>
+            <path d="M464,52 C530,62 545,72 588,86" fill="none" stroke="#d8b25a" stroke-width="1.6" marker-end="url(#ah)"/>
+            <path d="M595,140 C545,168 510,172 464,174" fill="none" stroke="#d8b25a" stroke-width="1.6" marker-end="url(#ah)"/>
+            <path d="M296,174 C220,172 175,150 132,140" fill="none" stroke="#d8b25a" stroke-width="1.6" marker-end="url(#ah)"/>
+          </g>
+        </svg>
+        <figcaption>The compounding loop — the more you talk, the better transcription gets, with the agent as the labeler nobody had time to be.</figcaption>
+      </figure>
+      <div class="field prose"><span class="label">Basis</span><div class="basis"><span class="tag">direct:</span> <code>History.Item.raw</code> is exactly the pre-AI whisper output (stored only when it differs from <code>text</code>); <code>dictionary.txt</code> is already a <code>spoken = written</code> map fed to whisper. The mining is mechanical diff-and-cluster over data that already exists.</div></div>
+      <div class="field prose"><span class="label">Rationale</span><p>This is the flywheel: more dictation → more correction pairs → better dictionary → fewer errors → less manual fixing. Value accrues to the one asset that improves <em>every</em> future transcription. It's also the use case the <code>raw</code> field was practically designed for but is currently wasted on.</p></div>
+      <div class="field prose"><span class="label">Downsides</span><div class="downside"><span class="label">Downsides</span><p>The 50-item window limits how many pairs are visible at once (idea #4 lifts this). Auto-suggestions can be noisy — needs a confirm step before writing, or it babysits the user. Some <code>raw</code> values are <code>nil</code> (no change), so the signal is sparser than the item count suggests.</p></div></div>
+    </article>
+
+    <!-- IDEA 2 -->
+    <article class="idea" id="i2">
+      <div class="idea-head"><span class="rank-chip">2</span><h3>dictator-mcp — one local MCP server, every agent</h3></div>
+      <div class="pills">
+        <span class="pill pill-axis">Axis A · Access plumbing</span>
+        <span class="pill pill-conf-high">Confidence 82%</span>
+        <span class="pill pill-cx">Complexity: Medium</span>
+      </div>
+      <div class="field prose"><span class="label">Description</span><p>Ship one small local MCP server that exposes the history, stats, and dictionary as read-only resources plus a few query tools (<code>recent_dictations</code>, <code>search_corpus</code>, <code>style_samples</code>, <code>vocab_terms</code>, <code>dictation_stats</code>). Claude Code, Codex CLI, Cursor — any MCP client — reaches the data through the same local socket. Build the door once; every present and future agent walks through it for free, and every other idea on this list inherits a reliable access path instead of blind-reading a JSON file.</p></div>
+      <figure>
+        <svg viewBox="0 0 760 230" role="img" aria-label="One MCP server sits between Dictator's local files and multiple agent clients.">
+          <defs>
+            <marker id="ah2" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#6f86a3"/></marker>
+          </defs>
+          <g font-family="Inter, sans-serif" font-size="12.5" fill="#ece3d2" text-anchor="middle">
+            <text x="120" y="24" font-size="11" fill="#a99c83" letter-spacing="1.5">LOCAL FILES</text>
+            <rect x="40" y="38" width="160" height="34" rx="7" fill="#251f17" stroke="#34291a"/><text x="120" y="60">history.json</text>
+            <rect x="40" y="84" width="160" height="34" rx="7" fill="#251f17" stroke="#34291a"/><text x="120" y="106">stats (UserDefaults)</text>
+            <rect x="40" y="130" width="160" height="34" rx="7" fill="#251f17" stroke="#34291a"/><text x="120" y="152">dictionary.txt</text>
+
+            <rect x="300" y="74" width="160" height="80" rx="11" fill="#3a2f17" stroke="#d8b25a" stroke-width="1.5"/>
+            <text x="380" y="104" fill="#e7c674" font-size="14" font-weight="600">dictator-mcp</text>
+            <text x="380" y="124" font-size="11" fill="#a99c83">resources + tools</text>
+            <text x="380" y="140" font-size="11" fill="#a99c83">read-only · local</text>
+
+            <text x="640" y="24" font-size="11" fill="#a99c83" letter-spacing="1.5">AGENTS</text>
+            <rect x="560" y="38" width="160" height="34" rx="7" fill="#1f2730" stroke="#6f86a3"/><text x="640" y="60" fill="#9fb8d6">Claude Code</text>
+            <rect x="560" y="84" width="160" height="34" rx="7" fill="#1f2730" stroke="#6f86a3"/><text x="640" y="106" fill="#9fb8d6">Codex CLI</text>
+            <rect x="560" y="130" width="160" height="34" rx="7" fill="#1f2730" stroke="#6f86a3"/><text x="640" y="152" fill="#9fb8d6">Cursor / any client</text>
+
+            <path d="M204,55 C250,70 260,95 296,100" fill="none" stroke="#6f86a3" stroke-width="1.4" marker-end="url(#ah2)"/>
+            <path d="M204,101 L296,108" fill="none" stroke="#6f86a3" stroke-width="1.4" marker-end="url(#ah2)"/>
+            <path d="M204,147 C250,138 260,120 296,116" fill="none" stroke="#6f86a3" stroke-width="1.4" marker-end="url(#ah2)"/>
+            <path d="M464,100 C510,90 515,70 556,60" fill="none" stroke="#6f86a3" stroke-width="1.4" marker-end="url(#ah2)"/>
+            <path d="M464,113 L556,104" fill="none" stroke="#6f86a3" stroke-width="1.4" marker-end="url(#ah2)"/>
+            <path d="M464,127 C510,138 515,140 556,147" fill="none" stroke="#6f86a3" stroke-width="1.4" marker-end="url(#ah2)"/>
+          </g>
+        </svg>
+        <figcaption>One door, not N bespoke file-readers — adding a new agent (or a new tool) becomes near-zero marginal work.</figcaption>
+      </figure>
+      <div class="field prose"><span class="label">Basis</span><div class="basis"><span class="tag">external:</span> MCP is the de-facto standard for exposing local data to agents as resources/tools (<a href="https://modelcontextprotocol.io/">spec</a>; Granola ships a comparable personal API). <span class="tag">direct:</span> there is "NO export API, NO file watcher, NO IPC today" — the access gap is real and this fills it once.</div></div>
+      <div class="field prose"><span class="label">Rationale</span><p>The integration <em>surface</em> is the leverage point. Without it, every idea here needs its own file-reader and breaks on schema drift or path differences across machines. A typed, discoverable resource contract is the foundation the rest of the dossier stands on — and a local stdio server keeps the no-network promise intact.</p></div>
+      <div class="field prose"><span class="label">Downsides</span><div class="downside"><span class="label">Downsides</span><p>A new artifact to build, version, and keep in sync with <code>History.Item</code>'s schema. Exposing the corpus — even locally — widens the privacy surface; if a <em>cloud</em> agent is the client, you'd want a redaction/"Censorship" gate (a considered-but-cut idea) before anything leaves the machine. Someone has to own the resource schema.</p></div></div>
+    </article>
+
+    <!-- IDEA 3 -->
+    <article class="idea" id="i3">
+      <div class="idea-head"><span class="rank-chip">3</span><h3>Write-like-me voice profile (VOICE.md), auto-refreshed</h3></div>
+      <div class="pills">
+        <span class="pill pill-axis">Axis C · Voice replication</span>
+        <span class="pill pill-conf-high">Confidence 80%</span>
+        <span class="pill pill-cx">Complexity: Small</span>
+      </div>
+      <div class="field prose"><span class="label">Description</span><p>The cleaned <code>text</code> entries are a ready-made corpus of how the user actually phrases things. Distill 5–10 representative samples (spanning registers — terse commit messages, longer Slack replies) into a small <code>VOICE.md</code> / skill block plus an explicit style descriptor (sentence length, directness, German/English code-switching), droppable into any agent's <code>CLAUDE.md</code> / <code>AGENTS.md</code>. Agents drafting PR descriptions, commits, or replies then write in the user's cadence instead of generic LLM register. Refresh it as the corpus grows so the profile tracks how the user's writing actually evolves.</p></div>
+      <div class="field prose"><span class="label">Basis</span><div class="basis"><span class="tag">external:</span> 2–5 in-context samples are <a href="https://arxiv.org/abs/2509.14543">enough to elicit style imitation</a>; explicit descriptors help. <span class="tag">direct:</span> the <code>text</code> field is the post-AI, post-intent final output — exactly the polished register the user ships, not raw speech.</div></div>
+      <div class="field prose"><span class="label">Rationale</span><p>Style samples are the highest-leverage few tokens you can spend in a prompt. One file makes every drafting task across every agent sound like the user, and because it's sourced from data Dictator already produces for free, it costs nothing to maintain beyond a refresh job.</p></div>
+      <div class="field prose"><span class="label">Downsides</span><div class="downside"><span class="label">Downsides</span><p>Dictated-then-polished prose may be a <em>different</em> voice than how the user types — it could mislead the agent. The cleanup pass already homogenizes toward the on-device LLM's register, so samples may be less "you" than they look. Privacy: a voice profile is identity, and it travels into whatever agent reads it.</p></div></div>
+    </article>
+
+    <!-- IDEA 4 -->
+    <article class="idea" id="i4">
+      <div class="idea-head"><span class="rank-chip">4</span><h3>Append-only corpus ledger — lift the 50-item cap</h3></div>
+      <div class="pills">
+        <span class="pill pill-axis">Axis A · Access plumbing</span>
+        <span class="pill pill-conf-high">Confidence 78%</span>
+        <span class="pill pill-cx">Complexity: Small</span>
+      </div>
+      <div class="field prose"><span class="label">Description</span><p>Before any agent integration scales, the data has to survive. Add an append-only <code>corpus.jsonl</code> ledger that retains every dictation (still local, capped only by disk), keeping <code>history.json</code> as the hot 50-item view the UI already uses. Optionally enrich each record at capture time with the frontmost-app context (<code>Paster</code> already knows where it pasted), turning a flat log into a queryable, provenance-tagged corpus. This single storage decision is the precondition every compounding idea (mining, style, insights) silently depends on.</p></div>
+      <figure>
+        <svg viewBox="0 0 760 170" role="img" aria-label="Before: a 50-item window discards older dictations. After: an append-only ledger retains everything while the hot window stays at 50.">
+          <g font-family="Inter, sans-serif" font-size="12.5" fill="#ece3d2">
+            <text x="40" y="26" font-size="12" fill="#b5483f" font-weight="600" letter-spacing="1">TODAY — capped 50</text>
+            <rect x="40" y="38" width="300" height="40" rx="7" fill="#251f17" stroke="#34291a"/>
+            <text x="56" y="63" fill="#ece3d2">▮▮▮▮▮▮ newest 50</text>
+            <text x="360" y="63" fill="#b5483f" font-size="20">→ 🗑</text>
+            <text x="430" y="63" fill="#a99c83" font-size="12">everything older discarded</text>
+
+            <text x="40" y="116" font-size="12" fill="#d8b25a" font-weight="600" letter-spacing="1">PROPOSED — hot view + ledger</text>
+            <rect x="40" y="128" width="120" height="34" rx="7" fill="#3a2f17" stroke="#d8b25a"/>
+            <text x="56" y="150" fill="#e7c674" font-size="11.5">hot 50 (UI)</text>
+            <rect x="176" y="128" width="544" height="34" rx="7" fill="#1f2730" stroke="#6f86a3"/>
+            <text x="192" y="150" fill="#9fb8d6" font-size="11.5">corpus.jsonl — append-only, retained, agent-queryable ▸▸▸</text>
+          </g>
+        </svg>
+        <figcaption>Flip this once and the ceiling of every downstream feature stops being zero — value accrues daily with no further code.</figcaption>
+      </figure>
+      <div class="field prose"><span class="label">Basis</span><div class="basis"><span class="tag">direct:</span> history is capped at 50 and older items are dropped — "the long-term corpus is currently thrown away." <code>Paster.swift</code> synthesizes ⌘V into the frontmost app, so destination context is knowable at capture time. <span class="tag">reasoned:</span> retention is a near-trivial additive change, and every compounding use case scales with corpus size.</div></div>
+      <div class="field prose"><span class="label">Rationale</span><p>Style models, vocab mining, and insight trends all scale with how much history exists. A 50-item ceiling caps each of them at near-zero. This is the cheapest high-leverage move available — and it gates the value of ideas #1, #3, and #7.</p></div>
+      <div class="field prose"><span class="label">Downsides</span><div class="downside"><span class="label">Downsides</span><p>Retaining everything is a bigger privacy liability than a rolling 50-item buffer — an unbounded, permanent record of everything spoken. Needs a clear retention/purge control (the "Rewrite History" affordance must now also purge the ledger). Adding a context field logs <em>where</em> you spoke, not just what.</p></div></div>
+    </article>
+
+    <!-- IDEA 5 -->
+    <article class="idea" id="i5">
+      <div class="idea-head"><span class="rank-chip">5</span><h3>Speak-to-agent: lock-mode <em>is</em> the agent turn</h3></div>
+      <div class="pills">
+        <span class="pill pill-axis">Axis E · Command channel</span>
+        <span class="pill pill-conf-med">Confidence 60%</span>
+        <span class="pill pill-cx">Complexity: Large</span>
+      </div>
+      <div class="field prose"><span class="label">Description</span><p>Invert the arrow. Today <code>AICleanup</code> polishes via FoundationModels. Add a mode where the locked hands-free state (double-tap "Martial Law") routes the dictation to a locally-running agent CLI instead of pasting text — "here's my instruction, and you have my dictionary + last 5 dictations as context" — with the response streamed back into the Indicator pill. Dictator stops being only a log to harvest and becomes a voice front-end that <em>drives</em> the agent. The history then records command/response turns, not just pasted strings.</p></div>
+      <div class="field prose"><span class="label">Basis</span><div class="basis"><span class="tag">direct:</span> <code>AppDelegate</code> already has a distinct locked hands-free mode and the Indicator pill renders transient state; <code>AICleanup</code> already abstracts the polish pass with a fallback. <span class="tag">external:</span> Claude Code can be driven headlessly from an external process (SDK / CLI).</div></div>
+      <div class="field prose"><span class="label">Rationale</span><p>The hardware affordance for "I'm composing a longer thought" already exists and is currently spent only on dictation. Binding it to "talk to the agent" is the most natural voice-invocation gesture available, and it reframes the whole question — the most valuable integration may be the opposite of "agent reads history."</p></div>
+      <div class="field prose"><span class="label">Downsides</span><div class="downside"><span class="label">Downsides</span><p>Much larger surface than the read-only ideas: process management, streaming a response into a click-through pill, error states when the agent is slow or absent. Routing voice into an agent that takes filesystem actions is a real safety surface. Arguably a different product mode than dictation — scope creep risk.</p></div></div>
+    </article>
+
+    <!-- IDEA 6 -->
+    <article class="idea" id="i6">
+      <div class="idea-head"><span class="rank-chip">6</span><h3>Agent symbol-table: the agent teaches the dictionary</h3></div>
+      <div class="pills">
+        <span class="pill pill-axis">Axis B · Quality loop</span>
+        <span class="pill pill-conf-med">Confidence 62%</span>
+        <span class="pill pill-cx">Complexity: Medium</span>
+      </div>
+      <div class="field prose"><span class="label">Description</span><p>The reverse of idea #1's mining. The agent knows the project's <em>authoritative</em> identifiers — real class names, CLI verbs, package names, brand capitalization — that whisper is only guessing at. When the agent reads the codebase (or re-edits text the user dictated to match a real symbol), it proposes <code>spoken = written</code> entries to pre-seed <code>dictionary.txt</code> so dictation gets the jargon right on <em>first</em> use, not after the user is annoyed enough to edit the file by hand. The dictionary becomes a shared symbol table between the dictation layer and the agent's knowledge of the real project.</p></div>
+      <div class="field prose"><span class="label">Basis</span><div class="basis"><span class="tag">reasoned:</span> a compiler's symbol table is the single source of truth both the parser (input) and codegen (output) consult. Here the dictionary is the table whisper consults via <code>initial_prompt</code>; the agent — which actually knows the identifiers — is the type-checker positioned to correct the guesses. <span class="tag">direct:</span> <code>dictionary.txt</code> is plaintext and already drives transcription, so it's directly writable.</div></div>
+      <div class="field prose"><span class="label">Rationale</span><p>This is the highest-leverage direction the mining loop can't reach: idea #1 learns from <em>past</em> mistakes, this one prevents <em>future</em> ones using knowledge whisper never had. The knowledgeable side teaches the guessing side.</p></div>
+      <div class="field prose"><span class="label">Downsides</span><div class="downside"><span class="label">Downsides</span><p>Giving an agent write access to a file that directly alters transcription behavior needs guardrails (review-before-write). Codebase jargon may not match how the user actually <em>pronounces</em> it, so naive seeding can hurt. Depends on idea #2 (or some access path) to read/write the dictionary.</p></div></div>
+    </article>
+
+    <!-- IDEA 7 -->
+    <article class="idea" id="i7">
+      <div class="idea-head"><span class="rank-chip">7</span><h3>Agent-readable session briefing from stats + history</h3></div>
+      <div class="pills">
+        <span class="pill pill-axis">Axis D · Insights &amp; propaganda</span>
+        <span class="pill pill-conf-med">Confidence 58%</span>
+        <span class="pill pill-cx">Complexity: Medium</span>
+      </div>
+      <div class="field prose"><span class="label">Description</span><p>Dictator already has an on-device LLM writing a "State of the Nation" propaganda address from stats. Extend the same numbers into a structured, machine-readable briefing the agent can read to <em>warm up a session</em>: peak dictation hours, words-per-day trend, recent topics, registers used — framed in the regime theme ("The Ministry dictated 4,200 words; 60% concerned the <code>Paster</code> module"). The agent uses it as genuine working-pattern context ("you dictate most before 10am — want me to draft your standup then?"), not just flair.</p></div>
+      <div class="field prose"><span class="label">Basis</span><div class="basis"><span class="tag">direct:</span> the "State of the Nation" generator and the stats counters (<code>statsTotalWords/Seconds/Count</code>, derived WPM/secondsSaved) already exist; this is one more consumer of the same data. <span class="tag">reasoned:</span> temporal trend signal only emerges from a retained series, which idea #4 unlocks.</div></div>
+      <div class="field prose"><span class="label">Rationale</span><p>Stats that only render as a one-off propaganda speech are a dead end; the same numbers as a structured briefing become a substrate for proactive agent behavior and free session-warmup context — and the dictator theme makes a dry "what did I work on" summary genuinely fun to read.</p></div>
+      <div class="field prose"><span class="label">Downsides</span><div class="downside"><span class="label">Downsides</span><p>Lowest novelty of the set — partly duplicates the existing in-app address. Trend insight is weak until idea #4 retains a long series. "Productivity intelligence" framed by your tools can read as surveillance flavor if overdone.</p></div></div>
+    </article>
+  </section>
+
+  <section id="rejected">
+    <h2 class="section-title">Rejection Summary</h2>
+    <p class="prose section-sub">Considered and cut — mostly merged into stronger survivors or below the value bar. All five axes kept at least one survivor (no coverage gaps).</p>
+    <table class="reject">
+      <thead><tr><th>#</th><th>Idea</th><th>Reason</th></tr></thead>
+      <tbody>
+        <tr><td>R1</td><td>Friction map: "I keep re-correcting this word"</td><td>Duplicate of #1 (same <code>raw</code>↔<code>final</code> mining).</td></tr>
+        <tr><td>R2</td><td>Dictionary as shared vocab the agent reads</td><td>Merged into #2 (expose) + #6 (write back).</td></tr>
+        <tr><td>R3</td><td><code>dictionary.txt</code> IS the MCP resource</td><td>Merged into #2 — the server exposes the dictionary too.</td></tr>
+        <tr><td>R4</td><td>Register clustering → multiple voice profiles</td><td>A deeper variant of #3; better as a brainstorm expansion once #3 ships.</td></tr>
+        <tr><td>R5</td><td>"Why was this slow?" duration mining</td><td>Noisy signal — thinking pauses look identical to struggle; low confidence.</td></tr>
+        <tr><td>R6</td><td>Disfluency telemetry → confidence signal</td><td>Novel but speculative; hard to validate that timing predicts trust.</td></tr>
+        <tr><td>R7</td><td>Capture-time app tagging</td><td>Good enabler, folded into #4's corpus schema rather than standalone.</td></tr>
+        <tr><td>R8</td><td>"The history reads the agent" (log agent edits)</td><td>Dictator can't observe what an agent did to pasted text without deep, fragile integration — not actionable.</td></tr>
+        <tr><td>R9</td><td>History as a replayable command buffer (MCP tools)</td><td>Overlaps #2 (tools) + #5 (re-run intent); thin as a standalone.</td></tr>
+        <tr><td>R10</td><td>Dictation as an intent log / work journal</td><td>Real recall value, but it's a query over #2 + #4 — covered, not separate.</td></tr>
+        <tr><td>R11</td><td>Voice macros from recurring phrasings</td><td>Depends on retained corpus; a brainstorm variant of #5.</td></tr>
+        <tr><td>R12</td><td>Dictator becomes a client of Claude Code (polish routes to agent)</td><td>Merged into #5 — same inverted-arrow reframe.</td></tr>
+        <tr><td>R13</td><td>Espionage "Censorship" redaction filter</td><td>Important, but a feature/consideration <em>of</em> #2 (gate before cloud agents), not a standalone direction.</td></tr>
+        <tr><td>R14</td><td>Propaganda narrates agent sessions / Ministry briefing / standup</td><td>Merged into #7 — same stats-as-briefing idea, three framings.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer class="composition-signal">Composed 2026-06-11 by ce-ideate from the session prompt "how can we incorporate claude code/codex etc. to make use of the dictator's history?" · repo-grounded · 7 survivors from ~32 candidates across 4 frames.</footer>
+
+</div>
+</body>
+</html>

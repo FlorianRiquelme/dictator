@@ -23,8 +23,10 @@ Dictator — local dictation for macOS
 ====================================
 
 What it does: hold a hotkey anywhere, speak, and the transcribed text is
-pasted at your cursor. Everything runs on-device (whisper.cpp + Apple
-Intelligence) — no audio ever leaves your Mac.
+pasted at your cursor. Transcription (whisper.cpp) and text polish (Apple's
+on-device foundation model) both run entirely on your Mac's Neural Engine —
+never Apple's servers or anyone else's. Your speech and text are never
+uploaded. The only network access is the one-time speech-model download.
 
 Requirements
 ------------

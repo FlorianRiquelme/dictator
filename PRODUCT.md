@@ -10,7 +10,7 @@ macOS power users who want Wispr-Flow-grade dictation that never leaves the mach
 
 ## Product Purpose
 
-Local-first dictation for macOS. Hold a hotkey anywhere, speak, whisper.cpp transcribes on-device, Apple's on-device LLM polishes, the result is pasted at the cursor. No network after the one-time model download. Success is the tool disappearing into the task: fast, accurate, private, and never in the way. The personality is the reward layer on top of a tool that has to be genuinely good first.
+Local-first dictation for macOS. Hold a hotkey anywhere, speak, whisper.cpp transcribes on-device, Apple's on-device foundation model polishes, the result is pasted at the cursor. Both run entirely on the Mac's Neural Engine — the FoundationModels framework exposes only the local model, never Private Cloud Compute or ChatGPT — so your speech and text are never uploaded. The only network access is the one-time model download. Success is the tool disappearing into the task: fast, accurate, private, and never in the way. The personality is the reward layer on top of a tool that has to be genuinely good first.
 
 ## Brand Personality
 
